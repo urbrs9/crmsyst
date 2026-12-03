@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-bg: #F7F4EF;
+  --color-brand-card: #FDFBF7;
+  --color-brand-accent: #C8B6A6;
+  --color-brand-accent-dark: #A4907C;
+  --color-brand-text: #2C2623;
+  
+  --color-status-olive: #A3B18A;
+  --color-status-terracotta: #BC6C25;
+  --color-status-powder: #DDBEA9;
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-brand-bg text-brand-text antialiased;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-semibold text-brand-text;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply px-4 py-2 bg-brand-accent hover:bg-brand-accent-dark text-white rounded-lg transition-colors duration-200 disabled:opacity-50;
+  }
+  
+  .card {
+    @apply bg-brand-card border border-brand-accent/20 rounded-xl shadow-sm;
+  }
+  
+  .input-field {
+    @apply w-full px-3 py-2 bg-white border border-brand-accent/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-accent/50 transition-all;
+  }
+}
+

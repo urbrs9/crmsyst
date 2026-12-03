@@ -1,0 +1,100 @@
+import type { Customer, PurchaseChannel, Sale } from '../types/store';
+import { generateId } from './utils';
+
+/** Normalises Ukrainian phone input to +380XXXXXXXXX; other formats are kept as "+digits". */
+export function normalizePhone(raw: string): string {
+  const digits = raw.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 10 && digits.startsWith('0')) return `+38${digits}`;
+  if (digits.length === 12 && digits.startsWith('380')) return `+${digits}`;
+  if (digits.length === 9) return `+380${digits}`;
+  return `+${digits}`;
+}
+
+export function formatPhone(p: string): string {
+  const m = /^\+380(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(p);
+  return m ? `+380 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : p;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export interface CustomerDraft {
+  name: string;
+  channel: PurchaseChannel;
+  deliveryInfo: string;
+  phone: string;
+  email: string;
+  discountPercent: string;
+  note: string;
+}
+
+export const CHANNEL_LABEL: Record<PurchaseChannel, string> = {
+  offline: 'У магазині (офлайн)',
+  online: 'Онлайн-замовлення',
+};
+
+/** Short label for tables: "У магазині" or "Онлайн: <куди>". */
+export const channelText = (c: Pick<Customer, 'channel' | 'deliveryInfo'>) =>
+  c.channel === 'online' ? `Онлайн: ${c.deliveryInfo || 'адресу не вказано'}` : 'У магазині';
+
+export type CustomerErrors = Partial<Record<keyof CustomerDraft, string>>;
+
+export function validateCustomer(d: CustomerDraft, others: Customer[]): CustomerErrors {
+  const e: CustomerErrors = {};
+  if (d.name.trim().length < 2) e.name = 'Вкажіть ім’я (щонайменше 2 символи)';
+  if (d.channel === 'online') {
+    const dest = d.deliveryInfo.trim();
+    if (!dest) e.deliveryInfo = 'Вкажіть, куди доставляти: місто, службу доставки / відділення або адресу';
+    else if (dest.length < 5) e.deliveryInfo = 'Занадто коротко — додайте місто та відділення або адресу';
+  }
+  const phone = normalizePhone(d.phone);
+  if (!phone) e.phone = 'Вкажіть номер телефону';
+  else if (!/^\+\d{10,15}$/.test(phone)) e.phone = 'Некоректний номер (приклад: 067 123 45 67)';
+  else if (others.some(c => c.phone === phone)) e.phone = 'Клієнт з таким номером уже є';
+  if (d.email.trim() && !EMAIL_RE.test(d.email.trim())) e.email = 'Некоректний email';
+  const disc = Number(d.discountPercent.replace(',', '.') || 0);
+  if (!Number.isFinite(disc) || disc < 0 || disc > 100) e.discountPercent = 'Від 0 до 100%';
+  return e;
+}
+
+export function draftToCustomer(d: CustomerDraft, base?: Customer): Customer {
+  return {
+    id: base?.id ?? generateId(),
+    createdAt: base?.createdAt ?? Date.now(),
+    name: d.name.trim(),
+    channel: d.channel,
+    // Offline customers don't keep a stale delivery address.
+    deliveryInfo: d.channel === 'online' ? d.deliveryInfo.trim().replace(/\s+/g, ' ') : '',
+    phone: normalizePhone(d.phone),
+    email: d.email.trim().toLowerCase(),
+    discountPercent: Math.min(100, Math.max(0, Number(d.discountPercent.replace(',', '.') || 0) || 0)),
+    note: d.note.trim(),
+  };
+}
+
+export interface CustomerStats {
+  orders: number;
+  spent: number; // paid after discounts, minus refunds
+  lastPurchase: number | null;
+}
+
+/** Purchase stats per customer from linked sales (refunded units excluded). */
+export function customerStats(sales: Sale[]): Map<string, CustomerStats> {
+  const map = new Map<string, CustomerStats>();
+  for (const s of sales) {
+    if (!s.customerId) continue;
+    const st = map.get(s.customerId) ?? { orders: 0, spent: 0, lastPurchase: null };
+    let paid = 0;
+    for (const it of s.items) {
+      const qty = Math.max(0, Number(it.quantity) || 0);
+      const refunded = s.status === 'refunded' ? qty : s.status === 'partial_refund' ? Math.min(qty, Math.max(0, it.refundedQuantity ?? 0)) : 0;
+      const unit = Math.max(0, Number(it.price) || 0) * (1 - Math.min(100, Math.max(0, Number(it.discount) || 0)) / 100);
+      paid += unit * (qty - refunded);
+    }
+    if (s.status !== 'refunded') st.orders++;
+    st.spent += paid;
+    st.lastPurchase = Math.max(st.lastPurchase ?? 0, s.timestamp);
+    map.set(s.customerId, st);
+  }
+  return map;
+}

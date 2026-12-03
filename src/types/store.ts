@@ -1,0 +1,135 @@
+/**
+ * The single account of the store owner/administrator. There is no staff/role model:
+ * the registered user has full access to every function of the system.
+ */
+export interface UserAccount {
+  id: string;
+  name: string;
+  /** Email or login, stored lower-cased and trimmed. */
+  login: string;
+  /** Salted hash of the password (see lib/auth.ts). */
+  passwordHash?: string;
+  /** Plain password of demo / migrated legacy accounts (demo only). */
+  legacyPassword?: string;
+  /** Demo account: the login screen shows its credentials. */
+  isDemo?: boolean;
+  createdAt: number;
+}
+
+/** What is kept about the signed-in user during a session (no credentials). */
+export interface SessionUser {
+  id: string;
+  name: string;
+  login: string;
+}
+
+export interface StoreProfile {
+  id: string;
+  name: string;
+  currency: string;
+  address: string;
+  city: string;
+  taxRate: number;
+  /** Payment-acquiring commission for non-cash payments, % (used for net profit). */
+  commissionRate: number;
+}
+
+export type Category = 'Одяг' | 'Взуття' | 'Аксесуари';
+
+export interface ProductVariant {
+  id: string;
+  size: string;
+  color: string;
+  quantity: number;
+  /** EAN-13 / EAN-8 / UPC-A or a factory Code 128 value; unique across the whole stock. */
+  barcode?: string;
+}
+
+export interface Product {
+  id: string;
+  sku: string;
+  name: string;
+  category: Category;
+  brand: string;
+  costPrice: number;
+  retailPrice: number;
+  discountPercent: number;
+  photos: string[]; // base64 strings or URLs
+  variants: ProductVariant[];
+  createdAt: number;
+}
+
+/** Where the customer buys: in the store or via online orders with delivery. */
+export type PurchaseChannel = 'offline' | 'online';
+
+export interface Customer {
+  id: string;
+  name: string;
+  channel: PurchaseChannel;
+  /** Delivery destination for online orders (city, carrier/branch or address); empty for offline. */
+  deliveryInfo: string;
+  /** Normalised phone, e.g. +380671234567. */
+  phone: string;
+  email: string;
+  /** Personal discount, % (informational until POS applies it). */
+  discountPercent: number;
+  note: string;
+  createdAt: number;
+}
+
+export type SaleStatus = 'completed' | 'refunded' | 'partial_refund';
+export type PaymentType = 'cash' | 'card' | 'mixed';
+
+export interface SaleItem {
+  productId: string;
+  variantId: string;
+  name: string;
+  size: string;
+  color: string;
+  quantity: number;
+  /** Unit retail price at time of sale (before discount). */
+  price: number;
+  /** Discount percent applied to this line (0–100). */
+  discount: number;
+  /** Unit purchase cost at time of sale; falls back to the product's current costPrice when absent. */
+  costPrice?: number;
+  /** Units returned from this line (for partial refunds). Fully refunded sales count all units. */
+  refundedQuantity?: number;
+}
+
+export interface Sale {
+  id: string;
+  items: SaleItem[];
+  totalAmount: number;
+  paymentType: PaymentType;
+  /** User who made the sale (the signed-in account). */
+  userId?: string;
+  /** Linked customer, if any. */
+  customerId?: string;
+  timestamp: number;
+  status: SaleStatus;
+  orderNumber: string;
+  /** When the (last) refund was made. Refunds are booked on this date; falls back to `timestamp`. */
+  refundedAt?: number;
+}
+
+export interface CashRegisterSession {
+  id: string;
+  startTime: number;
+  endTime?: number;
+  startingBalance: number;
+  closingBalance?: number;
+  sales: string[]; // Sale IDs
+}
+
+export interface AppData {
+  store: StoreProfile | null;
+  /** The registered owner account (null until the store is registered). */
+  user: UserAccount | null;
+  /** Active session; null after "Вийти" — store, user and data stay. */
+  currentUser: SessionUser | null;
+  products: Product[];
+  customers: Customer[];
+  sales: Sale[];
+  sessions: CashRegisterSession[];
+}
