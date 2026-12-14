@@ -7,9 +7,16 @@
   --color-brand-accent: #C8B6A6;
   --color-brand-accent-dark: #A4907C;
   --color-brand-text: #2C2623;
-  /* Solid fills: primary buttons, active nav, selected chips */
-  --color-brand-primary: #C8B6A6;
-  --color-brand-primary-dark: #A4907C;
+  /* Solid fills: primary buttons, selected chips — a muted wine that warms the beige */
+  --color-brand-primary: #7E3341;
+  --color-brand-primary-dark: #632634;
+  /* Wine family for the hero card and highlights */
+  --color-brand-wine: #7E3341;
+  --color-brand-wine-deep: #4E1C27;
+  --color-brand-rose: #C99A92;
+  /* Glass surfaces */
+  --color-glass: rgb(253 251 247 / 0.62);
+  --color-glass-edge: rgb(255 255 255 / 0.7);
   /* Tint used for shadows */
   --color-shadow-ink: #2C2623;
 
@@ -47,6 +54,11 @@
   --color-brand-text: #1D2130;
   --color-brand-primary: #5B61E0;
   --color-brand-primary-dark: #474CC9;
+  --color-brand-wine: #5B61E0;
+  --color-brand-wine-deep: #2E2F8A;
+  --color-brand-rose: #A9B0F5;
+  --color-glass: rgb(255 255 255 / 0.72);
+  --color-glass-edge: rgb(255 255 255 / 0.9);
   --color-shadow-ink: #101828;
   color-scheme: light;
 }
@@ -64,7 +76,11 @@
     font-family: var(--font-sans);
     font-feature-settings: "cv11", "ss01";
     /* A barely-there warm light from the top keeps the beige from looking flat */
-    background-image: radial-gradient(120% 60% at 50% -10%, color-mix(in oklab, var(--color-brand-card) 90%, transparent), transparent 60%);
+    /* Soft, blurred colour fields behind the glass: rose top-left, wine bottom-right, light from the top */
+    background-image:
+      radial-gradient(42rem 32rem at 8% -6%, color-mix(in oklab, var(--color-brand-rose) 50%, transparent), transparent 70%),
+      radial-gradient(38rem 30rem at 102% 104%, color-mix(in oklab, var(--color-brand-wine) 22%, transparent), transparent 70%),
+      radial-gradient(60rem 26rem at 60% -12%, color-mix(in oklab, var(--color-brand-card) 95%, transparent), transparent 70%);
     background-attachment: fixed;
   }
 
@@ -141,20 +157,39 @@
 
 @layer components {
   .btn-primary {
-    @apply px-4 py-2 bg-brand-primary hover:bg-brand-primary-dark text-white rounded-xl font-semibold transition-colors duration-200 disabled:opacity-50;
+    @apply px-4 py-2 bg-brand-primary hover:bg-brand-primary-dark text-white rounded-full font-semibold transition-colors duration-200 disabled:opacity-50;
   }
 
   /* Cards: hairline warm border + layered shadow; interactive cards lift slightly */
   .card {
-    @apply bg-brand-card rounded-2xl;
-    border: 1px solid color-mix(in oklab, var(--color-brand-accent) 32%, transparent);
-    box-shadow: var(--shadow-soft);
+    @apply rounded-3xl;
+    background: var(--color-glass);
+    -webkit-backdrop-filter: blur(18px) saturate(1.3);
+    backdrop-filter: blur(18px) saturate(1.3);
+    border: 1px solid var(--color-glass-edge);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), var(--shadow-soft);
+  }
+  /* Floating glass panel (sidebar, header strip) */
+  .glass-panel {
+    background: var(--color-glass);
+    -webkit-backdrop-filter: blur(22px) saturate(1.35);
+    backdrop-filter: blur(22px) saturate(1.35);
+    border: 1px solid var(--color-glass-edge);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), var(--shadow-lift);
+  }
+  /* The one wine surface on a page: the dashboard hero */
+  .wine-surface {
+    color: #fff;
+    background:
+      radial-gradient(28rem 18rem at 85% 10%, color-mix(in oklab, var(--color-brand-rose) 55%, transparent), transparent 65%),
+      linear-gradient(135deg, var(--color-brand-wine) 0%, var(--color-brand-wine-deep) 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 24px 48px -24px color-mix(in oklab, var(--color-brand-wine-deep) 70%, transparent);
   }
   :is(button, a).card {
     transition: box-shadow 200ms ease, transform 200ms ease, border-color 200ms ease;
   }
   :is(button, a).card:hover {
-    box-shadow: var(--shadow-lift);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), var(--shadow-lift);
     transform: translateY(-1px);
   }
 
