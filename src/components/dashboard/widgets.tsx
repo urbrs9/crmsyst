@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils';
 export const Segmented = <T extends string | number>({ value, options, onChange, label }: {
   value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string;
 }) => (
-  <div role="group" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-xl border border-brand-accent/30 bg-white/80 p-1 gap-0.5 shadow-[inset_0_1px_2px_rgb(44_38_35/0.05)]">
+  <div role="group" aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-xl border border-brand-accent/30 bg-white/80 p-1 gap-0.5 shadow-[inset_0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_5%,_transparent)]">
     {options.map(o => (
       <button
         key={String(o.value)}
@@ -14,7 +14,7 @@ export const Segmented = <T extends string | number>({ value, options, onChange,
         aria-pressed={o.value === value}
         className={cn(
           'px-3 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] whitespace-nowrap',
-          o.value === value ? 'bg-brand-accent text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_2px_6px_-2px_rgb(164_144_124/0.7)]' : 'text-brand-text/65 hover:text-brand-text hover:bg-brand-accent/12'
+          o.value === value ? 'bg-brand-primary text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_2px_6px_-2px_color-mix(in_oklab,_var(--color-brand-primary-dark)_70%,_transparent)]' : 'text-brand-text/65 hover:text-brand-text hover:bg-brand-accent/12'
         )}
       >
         {o.label}
@@ -88,7 +88,7 @@ export const Empty: React.FC<{ children: React.ReactNode }> = ({ children }) => 
 export const ShareBar: React.FC<{ share: number; negative?: boolean; className?: string }> = ({ share, negative, className }) => (
   <div className={cn('h-2 rounded-full bg-brand-accent/15 overflow-hidden', className)}>
     <div
-      className={cn('h-full rounded-full transition-[width] duration-500', negative ? 'bg-red-400' : 'bg-gradient-to-r from-brand-accent to-brand-accent-dark')}
+      className={cn('h-full rounded-full transition-[width] duration-500', negative ? 'bg-red-400' : 'bg-gradient-to-r from-brand-primary to-brand-primary-dark')}
       style={{ width: `${Math.min(100, Math.max(0, Number.isFinite(share) ? share * 100 : 0))}%` }}
     />
   </div>

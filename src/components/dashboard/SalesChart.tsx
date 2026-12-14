@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ForecastDay, SeriesPoint } from '../../lib/analytics';
 import { formatCurrency } from '../../lib/utils';
+import { useTheme } from '../../lib/theme';
 
 interface SalesChartProps {
   history: SeriesPoint[];
@@ -20,13 +21,27 @@ interface Bucket {
 
 const HEIGHT = 260;
 const M = { top: 16, right: 12, bottom: 28, left: 64 };
-const COLORS = {
-  revenue: '#A4907C', // brand-accent-dark
-  forecast: '#C8B6A6', // brand-accent
-  profit: '#2C2623', // brand-text
-  grid: 'rgba(44,38,35,0.08)',
-  axis: 'rgba(44,38,35,0.55)',
-};
+/** Chart palette per colour theme (SVG attributes can't read CSS variables reliably). */
+const PALETTES = {
+  beige: {
+    revenue: '#A4907C', // brand-accent-dark
+    forecast: '#C8B6A6', // brand-accent
+    forecastFill: 'rgba(200,182,166,0.45)',
+    profit: '#2C2623', // brand-text
+    grid: 'rgba(44,38,35,0.08)',
+    axis: 'rgba(44,38,35,0.55)',
+    surface: '#FDFBF7',
+  },
+  light: {
+    revenue: '#5B61E0',
+    forecast: '#B9BDF3',
+    forecastFill: 'rgba(91,97,224,0.18)',
+    profit: '#1D2130',
+    grid: 'rgba(16,24,40,0.07)',
+    axis: 'rgba(29,33,48,0.55)',
+    surface: '#FFFFFF',
+  },
+} as const;
 
 const dayFmt = new Intl.DateTimeFormat('uk-UA', { day: '2-digit', month: '2-digit' });
 const fullFmt = new Intl.DateTimeFormat('uk-UA', { weekday: 'short', day: 'numeric', month: 'long' });
@@ -94,6 +109,7 @@ const barPath = (x: number, y: number, w: number, h: number, r: number) => {
 };
 
 const SalesChart: React.FC<SalesChartProps> = ({ history, forecast, hourly = false }) => {
+  const COLORS = PALETTES[useTheme()];
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const { buckets, weekly } = useMemo(
@@ -191,7 +207,7 @@ const SalesChart: React.FC<SalesChartProps> = ({ history, forecast, hourly = fal
         {hover !== null && hb && (
           <g pointerEvents="none">
             <line x1={cx(hover)} x2={cx(hover)} y1={M.top} y2={M.top + innerH} stroke={COLORS.axis} strokeOpacity={0.4} />
-            {hb.kind === 'actual' && <circle cx={cx(hover)} cy={y(hb.profit)} r={4.5} fill={COLORS.profit} stroke="#FDFBF7" strokeWidth={2} />}
+            {hb.kind === 'actual' && <circle cx={cx(hover)} cy={y(hb.profit)} r={4.5} fill={COLORS.profit} stroke={COLORS.surface} strokeWidth={2} />}
           </g>
         )}
 
@@ -239,7 +255,7 @@ const SalesChart: React.FC<SalesChartProps> = ({ history, forecast, hourly = fal
         </span>
         {forecast.length > 0 && !hourly && (
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-sm border border-dashed" style={{ background: 'rgba(200,182,166,0.45)', borderColor: COLORS.revenue }} /> Прогноз виручки
+            <span className="w-3 h-3 rounded-sm border border-dashed" style={{ background: COLORS.forecastFill, borderColor: COLORS.revenue }} /> Прогноз виручки
           </span>
         )}
         {weekly && <span className="text-brand-text/50">· згруповано по тижнях</span>}

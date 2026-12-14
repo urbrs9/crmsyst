@@ -7,6 +7,11 @@
   --color-brand-accent: #C8B6A6;
   --color-brand-accent-dark: #A4907C;
   --color-brand-text: #2C2623;
+  /* Solid fills: primary buttons, active nav, selected chips */
+  --color-brand-primary: #C8B6A6;
+  --color-brand-primary-dark: #A4907C;
+  /* Tint used for shadows */
+  --color-shadow-ink: #2C2623;
 
   --color-status-olive: #A3B18A;
   --color-status-terracotta: #BC6C25;
@@ -16,9 +21,9 @@
   --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* Warm, layered elevation derived from brand-text (no neutral grey) */
-  --shadow-soft: 0 1px 2px rgb(44 38 35 / 0.04), 0 2px 8px -2px rgb(44 38 35 / 0.06);
-  --shadow-lift: 0 2px 4px rgb(44 38 35 / 0.05), 0 12px 28px -10px rgb(44 38 35 / 0.16);
-  --shadow-float: 0 4px 10px rgb(44 38 35 / 0.06), 0 28px 60px -16px rgb(44 38 35 / 0.28);
+  --shadow-soft: 0 1px 2px color-mix(in oklab, var(--color-shadow-ink) 4%, transparent), 0 2px 8px -2px color-mix(in oklab, var(--color-shadow-ink) 6%, transparent);
+  --shadow-lift: 0 2px 4px color-mix(in oklab, var(--color-shadow-ink) 5%, transparent), 0 12px 28px -10px color-mix(in oklab, var(--color-shadow-ink) 16%, transparent);
+  --shadow-float: 0 4px 10px color-mix(in oklab, var(--color-shadow-ink) 6%, transparent), 0 28px 60px -16px color-mix(in oklab, var(--color-shadow-ink) 28%, transparent);
 
   --animate-pop-in: pop-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-fade-in: fade-in 160ms ease-out;
@@ -33,19 +38,33 @@
   }
 }
 
+/* Light theme: cool neutrals, white surfaces, one vivid indigo accent for actions */
+:root[data-theme="light"] {
+  --color-brand-bg: #F5F6F8;
+  --color-brand-card: #FFFFFF;
+  --color-brand-accent: #8E98AE;
+  --color-brand-accent-dark: #4F55D0;
+  --color-brand-text: #1D2130;
+  --color-brand-primary: #5B61E0;
+  --color-brand-primary-dark: #474CC9;
+  --color-shadow-ink: #101828;
+  color-scheme: light;
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
-    scrollbar-color: rgb(164 144 124 / 0.45) transparent;
+    scrollbar-color: color-mix(in oklab, var(--color-brand-accent-dark) 45%, transparent) transparent;
   }
 
   body {
     @apply bg-brand-bg text-brand-text antialiased;
+    transition: background-color 200ms ease, color 200ms ease;
     font-family: var(--font-sans);
     font-feature-settings: "cv11", "ss01";
     /* A barely-there warm light from the top keeps the beige from looking flat */
-    background-image: radial-gradient(120% 60% at 50% -10%, rgb(253 251 247 / 0.9), transparent 60%);
+    background-image: radial-gradient(120% 60% at 50% -10%, color-mix(in oklab, var(--color-brand-card) 90%, transparent), transparent 60%);
     background-attachment: fixed;
   }
 
@@ -59,7 +78,7 @@
   }
 
   ::selection {
-    background: rgb(200 182 166 / 0.45);
+    background: color-mix(in oklab, var(--color-brand-accent) 45%, transparent);
   }
 
   /* Numbers in tables line up */
@@ -79,20 +98,20 @@
     transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
   }
   :where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):hover:not(:disabled):not(:focus) {
-    border-color: rgb(164 144 124 / 0.55);
+    border-color: color-mix(in oklab, var(--color-brand-accent-dark) 55%, transparent);
   }
   :where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):focus {
     outline: none;
     border-color: var(--color-brand-accent-dark);
-    box-shadow: 0 0 0 4px rgb(200 182 166 / 0.28);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-brand-accent) 28%, transparent);
   }
   ::placeholder {
-    color: rgb(44 38 35 / 0.36);
+    color: color-mix(in oklab, var(--color-brand-text) 36%, transparent);
   }
 
   select {
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A4907C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23948779' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 0.75rem center;
     padding-right: 2.25rem !important;
@@ -103,13 +122,13 @@
     height: 10px;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgb(164 144 124 / 0.35);
+    background: color-mix(in oklab, var(--color-brand-accent-dark) 35%, transparent);
     border-radius: 999px;
     border: 3px solid transparent;
     background-clip: padding-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background-color: rgb(164 144 124 / 0.6);
+    background-color: color-mix(in oklab, var(--color-brand-accent-dark) 60%, transparent);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -122,13 +141,13 @@
 
 @layer components {
   .btn-primary {
-    @apply px-4 py-2 bg-brand-accent hover:bg-brand-accent-dark text-white rounded-xl font-semibold transition-colors duration-200 disabled:opacity-50;
+    @apply px-4 py-2 bg-brand-primary hover:bg-brand-primary-dark text-white rounded-xl font-semibold transition-colors duration-200 disabled:opacity-50;
   }
 
   /* Cards: hairline warm border + layered shadow; interactive cards lift slightly */
   .card {
     @apply bg-brand-card rounded-2xl;
-    border: 1px solid rgb(200 182 166 / 0.32);
+    border: 1px solid color-mix(in oklab, var(--color-brand-accent) 32%, transparent);
     box-shadow: var(--shadow-soft);
   }
   :is(button, a).card {
@@ -145,9 +164,9 @@
 
   /* Table rows: quieter dividers, warm hover */
   .card table thead tr {
-    border-bottom-color: rgb(200 182 166 / 0.35);
+    border-bottom-color: color-mix(in oklab, var(--color-brand-accent) 35%, transparent);
   }
   .card table tbody tr {
-    border-bottom-color: rgb(200 182 166 / 0.18);
+    border-bottom-color: color-mix(in oklab, var(--color-brand-accent) 18%, transparent);
   }
 }

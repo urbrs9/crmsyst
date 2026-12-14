@@ -122,7 +122,7 @@ const QuickEditRow: React.FC<{ product: Product; onSave: (p: Product) => void; o
           </div>
 
           <div className="flex lg:flex-col gap-2 justify-end">
-            <button type="button" onClick={save} disabled={retailInvalid} className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-brand-accent text-white text-sm hover:bg-brand-accent-dark disabled:opacity-50">
+            <button type="button" onClick={save} disabled={retailInvalid} className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-brand-primary text-white text-sm hover:bg-brand-primary-dark disabled:opacity-50">
               <Check size={16} /> Зберегти
             </button>
             <button type="button" onClick={onCancel} className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg border border-brand-accent/30 text-sm hover:bg-white">
@@ -244,7 +244,7 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onDelete,
                         type="button"
                         title="Швидке редагування"
                         onClick={() => setQuickEditId(isQuick ? null : p.id)}
-                        className={cn('p-1.5 rounded-lg transition-colors', isQuick ? 'bg-brand-accent text-white' : 'text-amber-600 hover:bg-amber-50')}
+                        className={cn('p-1.5 rounded-lg transition-colors', isQuick ? 'bg-brand-primary text-white' : 'text-amber-600 hover:bg-amber-50')}
                       >
                         <Zap size={16} />
                       </button>

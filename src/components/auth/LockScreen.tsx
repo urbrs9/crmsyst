@@ -59,7 +59,7 @@ const LockScreen: React.FC<LockScreenProps> = ({ onUnlock }) => {
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="lock-title" className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-brand-bg/95 backdrop-blur-md">
       <div className="w-full max-w-sm card p-6 sm:p-8 shadow-xl text-center">
-        <div className="mx-auto w-16 h-16 rounded-full bg-brand-accent text-white flex items-center justify-center text-xl font-bold">{initials(user.name)}</div>
+        <div className="mx-auto w-16 h-16 rounded-full bg-brand-primary text-white flex items-center justify-center text-xl font-bold">{initials(user.name)}</div>
         <h1 id="lock-title" className="mt-3 text-xl font-bold flex items-center justify-center gap-2">
           <Lock size={18} className="text-brand-accent-dark" /> Екран заблоковано
         </h1>

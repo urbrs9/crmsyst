@@ -21,7 +21,7 @@ const Input: React.FC<InputProps> = ({ label, error, className, id, ...props }) 
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${inputId}-error` : undefined}
         className={cn(
-          'w-full px-4 py-2.5 bg-white border border-brand-accent/30 rounded-xl text-brand-text shadow-[inset_0_1px_2px_rgb(44_38_35/0.04)] disabled:bg-brand-bg disabled:opacity-60',
+          'w-full px-4 py-2.5 bg-white border border-brand-accent/30 rounded-xl text-brand-text shadow-[inset_0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_4%,_transparent)] disabled:bg-brand-bg disabled:opacity-60',
           error && 'border-red-400 bg-red-50/30',
           className
         )}

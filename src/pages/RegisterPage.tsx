@@ -244,7 +244,7 @@ const RegisterPage: React.FC = () => {
         </fieldset>
 
         <label className="flex items-start gap-3 text-sm cursor-pointer">
-          <input type="checkbox" className="mt-0.5 size-4 accent-[#A4907C]" checked={form.withDemoData} onChange={e => set('withDemoData', e.target.checked)} />
+          <input type="checkbox" className="mt-0.5 size-4 accent-brand-primary-dark" checked={form.withDemoData} onChange={e => set('withDemoData', e.target.checked)} />
           <span>
             Заповнити демо-товарами, клієнтами та продажами
             <span className="block text-xs text-brand-text/50">Магазин і ваш обліковий запис не змінюються. Демо-дані можна завантажити або прибрати пізніше в «Налаштуваннях».</span>
