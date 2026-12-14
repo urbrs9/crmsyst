@@ -129,7 +129,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 
 /** Recognises the file type without trusting its content. */
 export function parseBackupText(text: string): ParsedFile {
-  if (text.length > MAX_BACKUP_BYTES) throw new BackupError('Файл завеликий для бекапу CRM');
+  if (text.length > MAX_BACKUP_BYTES) throw new BackupError('Файл завеликий для бекапу Lavka');
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -164,7 +164,7 @@ export interface ValidatedBackup {
  * fixes/drops broken records; a backup without a store or an owner account is refused.
  */
 export function validateBackup(raw: unknown): ValidatedBackup {
-  if (!isObj(raw) || raw.format !== BACKUP_FORMAT) throw new BackupError('Це не файл резервної копії CRM');
+  if (!isObj(raw) || raw.format !== BACKUP_FORMAT) throw new BackupError('Це не файл резервної копії Lavka');
   if (typeof raw.version !== 'number' || raw.version > BACKUP_VERSION) throw new BackupError('Бекап створено новішою версією CRM — оновіть застосунок');
   if (!isObj(raw.data)) throw new BackupError('У бекапі немає даних магазину');
   const src = raw.data;

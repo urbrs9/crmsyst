@@ -79,7 +79,7 @@ const SecuritySection: React.FC = () => {
     <Section id="security" icon={<ShieldCheck size={18} className="text-brand-accent-dark" />} title="Безпека" description="Шифрування даних, відновлення доступу та автоблокування екрана.">
       {!hasWebCrypto() && (
         <div className="mb-4 flex gap-2 p-3 rounded-xl border border-red-200 bg-red-50 text-sm text-red-800">
-          <AlertTriangle size={16} className="shrink-0 mt-0.5" /> Браузер вимкнув Web Crypto: відкрийте CRM через https:// або localhost, інакше зміна паролів і шифрування недоступні.
+          <AlertTriangle size={16} className="shrink-0 mt-0.5" /> Браузер вимкнув Web Crypto: відкрийте Lavka через https:// або localhost, інакше зміна паролів і шифрування недоступні.
         </div>
       )}
 

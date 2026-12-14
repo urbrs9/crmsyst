@@ -17,7 +17,7 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, children, foot
         <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-primary to-brand-primary-dark text-brand-on-primary flex items-center justify-center shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_6px_16px_-6px_color-mix(in_oklab,_var(--color-brand-primary-dark)_80%,_transparent)]">
           <Store size={21} />
         </div>
-        <span className="text-xl font-extrabold tracking-[-0.03em] text-brand-text">CRM POS</span>
+        <span className="text-xl font-extrabold tracking-[-0.03em] text-brand-text">Lavka</span>
       </div>
       <div className="card p-6 sm:p-9 !shadow-[var(--shadow-lift)] animate-pop-in">
         <h1 className="text-2xl sm:text-[1.7rem] text-center">{title}</h1>

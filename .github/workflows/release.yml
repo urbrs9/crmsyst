@@ -1,5 +1,5 @@
 # Builds the Windows installer and publishes a GitHub Release with a signed update manifest (latest.json).
-# To release: raise "version" in package.json and push to main. The release is tagged v<version> automatically.
+# To release: write RELEASE_NOTES.md, raise "version" in package.json and push to main. The release is tagged v<version> automatically.
 # Installed copies of the app see the new version and offer to update.
 name: Release (Windows)
 
@@ -35,6 +35,18 @@ jobs:
 
       - run: npm ci
 
+      # What's new in this version: shown in the update window inside the app and on the release page.
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: |
+          {
+            echo 'body<<NOTES_EOF'
+            cat RELEASE_NOTES.md
+            echo
+            echo 'NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -43,8 +55,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         with:
           tagName: v__VERSION__
-          releaseName: 'CRM POS v__VERSION__'
-          releaseBody: 'Щоб встановити: завантажте файл CRM.POS_*_x64-setup.exe нижче й запустіть його. Уже встановлена програма оновиться сама.'
+          releaseName: 'Lavka v__VERSION__'
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true

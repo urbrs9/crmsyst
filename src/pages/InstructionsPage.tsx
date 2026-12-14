@@ -119,7 +119,7 @@ const InstructionsPage: React.FC<InstructionsPageProps> = ({ onNavigate }) => {
     <div className="max-w-6xl mx-auto">
       <div className="mb-6">
         <h1 className="text-2xl sm:text-[1.75rem] font-extrabold tracking-[-0.025em] text-brand-text">Інструкції</h1>
-        <p className="mt-1 text-sm text-brand-text/60 max-w-[62ch]">Коротко про те, як вести склад, читати показники та як CRM рахує прогноз.</p>
+        <p className="mt-1 text-sm text-brand-text/60 max-w-[62ch]">Коротко про те, як вести склад, читати показники та як Lavka рахує прогноз.</p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-[14rem_minmax(0,1fr)] gap-6 items-start">
@@ -239,7 +239,7 @@ const InstructionsPage: React.FC<InstructionsPageProps> = ({ onNavigate }) => {
             </div>
             <div>
               <H>Ціна, прибуток і маржа</H>
-              <p>Поки ви вводите ціни, CRM одразу показує, скільки заробите з однієї речі:</p>
+              <p>Поки ви вводите ціни, Lavka одразу показує, скільки заробите з однієї речі:</p>
               <Formula>Ціна продажу = роздрібна ціна − знижка</Formula>
               <Formula>Прибуток = ціна продажу − закупівельна ціна</Formula>
               <Formula>Маржа = прибуток ÷ ціна продажу × 100%</Formula>
@@ -285,7 +285,7 @@ const InstructionsPage: React.FC<InstructionsPageProps> = ({ onNavigate }) => {
             <Bullets
               items={[
                 <>
-                  <B>Згенерувати</B> — CRM створить код EAN-13, що починається з «20». Такі коди призначені для внутрішнього використання магазином і не
+                  <B>Згенерувати</B> — Lavka створить код EAN-13, що починається з «20». Такі коди призначені для внутрішнього використання магазином і не
                   збігаються із заводськими.
                 </>,
                 <>Якщо на товарі вже є заводський штрихкод — відскануйте або введіть його в поле штрихкоду.</>,
@@ -349,7 +349,7 @@ const InstructionsPage: React.FC<InstructionsPageProps> = ({ onNavigate }) => {
           {/* ---------- Forecasts ---------- */}
           <Topic
             id="forecasts"
-            title="Прогнози: як CRM рахує"
+            title="Прогнози: як Lavka рахує"
             icon={ChartSpline}
             lead="Прогноз — це ваш нинішній середній темп продажів, перенесений на місяць, квартал і рік."
             open={{ tab: 'forecasts', label: 'Відкрити прогнози' }}
@@ -360,7 +360,7 @@ const InstructionsPage: React.FC<InstructionsPageProps> = ({ onNavigate }) => {
               <Steps
                 items={[
                   <>
-                    CRM бере продажі за останні {RUN_RATE_WINDOW_DAYS} днів. Якщо магазин працює менше — з першого продажу. Знижки, повернення й закупівельна
+                    Lavka бере продажі за останні {RUN_RATE_WINDOW_DAYS} днів. Якщо магазин працює менше — з першого продажу. Знижки, повернення й закупівельна
                     вартість уже враховані.
                   </>,
                   <>Рахує середнє за один день: суму ділить на кількість днів.</>,
@@ -396,7 +396,7 @@ const InstructionsPage: React.FC<InstructionsPageProps> = ({ onNavigate }) => {
 
             <div>
               <H>Коли закінчиться товар</H>
-              <p>Для кожного розміру й кольору CRM рахує темп продажів і запас у днях:</p>
+              <p>Для кожного розміру й кольору Lavka рахує темп продажів і запас у днях:</p>
             </div>
             <Formula>Темп = продано за {VELOCITY_WINDOW_DAYS} днів ÷ {VELOCITY_WINDOW_DAYS}</Formula>
             <Formula>Вистачить на = залишок ÷ темп</Formula>
@@ -457,7 +457,7 @@ const InstructionsPage: React.FC<InstructionsPageProps> = ({ onNavigate }) => {
                   </>,
                   <>Пароль зашифрованої копії відновити неможливо — запишіть його.</>,
                   <>
-                    <B>Відновити з файлу</B>: CRM спершу перевіряє файл і показує, що в ньому, і лише після підтвердження замінює поточні дані.
+                    <B>Відновити з файлу</B>: Lavka спершу перевіряє файл і показує, що в ньому, і лише після підтвердження замінює поточні дані.
                   </>,
                 ]}
               />

@@ -41,7 +41,7 @@ const RecoveryKeyPanel: React.FC<RecoveryKeyPanelProps> = ({ recoveryKey, storeN
       <div className="flex gap-3 p-3 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-900">
         <AlertTriangle size={18} className="shrink-0 mt-0.5" />
         <p>
-          Це <b>єдиний спосіб</b> відновити доступ, якщо ви забудете пароль і відповідь на секретне питання. Ключ показується <b>лише зараз</b> — у CRM
+          Це <b>єдиний спосіб</b> відновити доступ, якщо ви забудете пароль і відповідь на секретне питання. Ключ показується <b>лише зараз</b> — у Lavka
           зберігається тільки його хеш.
         </p>
       </div>

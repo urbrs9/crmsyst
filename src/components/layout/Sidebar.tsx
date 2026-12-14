@@ -190,7 +190,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
         </div>
         {!isCollapsed && (
           <div className="flex flex-col min-w-0 flex-1">
-            <span className="font-bold text-[0.95rem] leading-tight tracking-[-0.02em] text-brand-text truncate">{data.store?.name || 'CRM POS'}</span>
+            <span className="font-bold text-[0.95rem] leading-tight tracking-[-0.02em] text-brand-text truncate">{data.store?.name || 'Lavka'}</span>
             <span className="text-xs text-brand-text/55 truncate">{data.store?.city || 'Мій магазин'}</span>
           </div>
         )}

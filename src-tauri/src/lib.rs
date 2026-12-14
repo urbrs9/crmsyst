@@ -1,4 +1,4 @@
-//! Desktop shell for CRM POS.
+//! Desktop shell for Lavka.
 //!
 //! The web UI does all encryption itself; this side only stores opaque files in the app's data folder
 //! (%APPDATA%\com.crmsyst.pos on Windows), safely:
@@ -119,5 +119,5 @@ pub fn run() {
             store_location
         ])
         .run(tauri::generate_context!())
-        .expect("error while running CRM POS");
+        .expect("error while running Lavka");
 }

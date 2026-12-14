@@ -40,7 +40,7 @@ export const hasWebCrypto = () => Boolean(globalThis.crypto?.subtle);
 
 export class InsecureContextError extends Error {
   constructor() {
-    super('Шифрування недоступне: відкрийте CRM через https:// або localhost.');
+    super('Шифрування недоступне: відкрийте Lavka через https:// або localhost.');
   }
 }
 
@@ -164,7 +164,7 @@ export const hasRecovery = (u: UserAccount) => ({ key: Boolean(u.recoveryKeyHash
 /** Text of the downloadable recovery-key file. */
 export function recoveryKeyFileText(key: string, storeName: string, login: string, when = new Date()): string {
   return [
-    'CRM POS — ключ відновлення доступу',
+    'Lavka — ключ відновлення доступу',
     '===================================',
     '',
     `Магазин: ${storeName || '—'}`,
@@ -175,7 +175,7 @@ export function recoveryKeyFileText(key: string, storeName: string, login: strin
     '',
     'Як використати: на екрані входу натисніть «Забули пароль?» → «Ключ відновлення».',
     'Після кожного відновлення видається НОВИЙ ключ — цей стане недійсним.',
-    'Зберігайте файл у надійному місці окремо від комп’ютера з CRM. Нікому не передавайте.',
+    'Зберігайте файл у надійному місці окремо від комп’ютера з Lavka. Нікому не передавайте.',
     '',
   ].join('\r\n');
 }

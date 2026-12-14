@@ -1,7 +1,7 @@
 [package]
 name = "crm-pos"
 version = "0.1.0"
-description = "CRM POS — облік товарів, клієнтів і продажів"
+description = "Lavka — облік товарів, клієнтів і продажів"
 authors = ["urbrs9"]
 edition = "2021"
 rust-version = "1.77"
