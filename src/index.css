@@ -2,8 +2,16 @@
 
 @theme {
   /* Brand palette — unchanged */
-  --color-brand-bg: #F7F4EF;
+  --color-brand-bg: #F9F6F1;
   --color-brand-card: #FDFBF7;
+  /*
+   * Tonal layers, light → dark: page (lightest) → cards → sidebar (deepest).
+   * Solid, not blurred: reads clearly and stays cheap to draw on older laptops.
+   */
+  --color-surface-card: #F0E8DE;
+  --color-surface-sidebar: #E4D7C9;
+  --color-surface-edge: rgb(164 144 124 / 0.24);
+  --color-surface-highlight: rgb(255 255 255 / 0.55);
   --color-brand-accent: #C8B6A6;
   --color-brand-accent-dark: #A4907C;
   --color-brand-text: #2C2623;
@@ -58,6 +66,10 @@
 :root[data-theme="dark"] {
   --color-brand-bg: #191614;
   --color-brand-card: #221E1B;
+  --color-surface-card: #241F1C;
+  --color-surface-sidebar: #110E0D;
+  --color-surface-edge: rgb(255 255 255 / 0.07);
+  --color-surface-highlight: rgb(255 255 255 / 0.04);
   --color-brand-accent: #C8B6A6;
   --color-brand-accent-dark: #DCCAB7; /* used for icons and accent text → lighter on dark */
   --color-brand-text: #EEE6DC;
@@ -221,11 +233,15 @@
   /* Cards: hairline warm border + layered shadow; interactive cards lift slightly */
   .card {
     @apply rounded-3xl;
-    background: var(--color-glass);
-    -webkit-backdrop-filter: blur(18px) saturate(1.3);
-    backdrop-filter: blur(18px) saturate(1.3);
-    border: 1px solid var(--color-glass-edge);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), var(--shadow-soft);
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-surface-edge);
+    box-shadow: inset 0 1px 0 var(--color-surface-highlight), var(--shadow-soft);
+  }
+  /* Sidebar: the deepest tone on the page, so navigation reads as its own column */
+  .sidebar-panel {
+    background: var(--color-surface-sidebar);
+    border: 1px solid var(--color-surface-edge);
+    box-shadow: inset 0 1px 0 var(--color-surface-highlight), var(--shadow-lift);
   }
   /* Floating glass panel (sidebar, header strip) */
   .glass-panel {
@@ -247,7 +263,7 @@
     transition: box-shadow 200ms ease, transform 200ms ease, border-color 200ms ease;
   }
   :is(button, a).card:hover {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), var(--shadow-lift);
+    box-shadow: inset 0 1px 0 var(--color-surface-highlight), var(--shadow-lift);
     transform: translateY(-1px);
   }
 
