@@ -19,8 +19,15 @@ export type RefundResult = { ok: true; sale: Sale; data: AppData } | { ok: false
  * Pure: records a sale on top of `data`. Snapshots the current retail price, discount and cost
  * into the sale (so later price changes don't rewrite history) and decrements variant stock.
  */
+/** The product's discount or the customer's personal discount — whichever is bigger (they don't add up). */
+export function lineDiscount(productDiscount: number, customerDiscount = 0): number {
+  const clamp = (n: number) => (Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0);
+  return Math.max(clamp(productDiscount), clamp(customerDiscount));
+}
+
 export function applySale(data: AppData, lines: NewSaleLine[], paymentType: PaymentType, now: number, customerId?: string): SaleResult {
-  if (customerId && !data.customers.some(c => c.id === customerId)) return { ok: false, error: 'Клієнта не знайдено' };
+  const customer = customerId ? data.customers.find(c => c.id === customerId) : undefined;
+  if (customerId && !customer) return { ok: false, error: 'Клієнта не знайдено' };
   const merged = new Map<string, NewSaleLine>();
   for (const l of lines) {
     const q = Math.floor(Number(l.quantity));
@@ -41,7 +48,7 @@ export function applySale(data: AppData, lines: NewSaleLine[], paymentType: Paym
     }
     items.push({
       productId: product.id, variantId: variant.id, name: product.name, size: variant.size, color: variant.color,
-      quantity: l.quantity, price: product.retailPrice, discount: product.discountPercent, costPrice: product.costPrice,
+      quantity: l.quantity, price: product.retailPrice, discount: lineDiscount(product.discountPercent, customer?.discountPercent), costPrice: product.costPrice,
     });
   }
 

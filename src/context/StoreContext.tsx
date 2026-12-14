@@ -78,7 +78,8 @@ interface StoreContextType {
   /** Deletes a customer and unlinks them from past sales (the sales themselves stay). */
   deleteCustomer: (id: string) => void;
   /* ---- sales (POS integration point) ---- */
-  addSale: (lines: NewSaleLine[], paymentType: PaymentType, customerId?: string) => SaleResult;
+  /** Records a sale. `soldAt` lets past sales be entered (defaults to now; future times are refused). */
+  addSale: (lines: NewSaleLine[], paymentType: PaymentType, customerId?: string, soldAt?: number) => SaleResult;
   refundSale: (saleId: string, lines?: RefundLine[]) => { ok: boolean; error?: string };
   /** Set when the last save to disk failed. */
   storageError: string | null;
@@ -349,8 +350,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Validation runs on the latest rendered data so the caller gets an immediate result;
   // the state update re-applies the same pure function to `prev` to stay correct under batching.
   const addSale = useCallback(
-    (lines: NewSaleLine[], paymentType: PaymentType, customerId?: string): SaleResult => {
-      const ts = Date.now();
+    (lines: NewSaleLine[], paymentType: PaymentType, customerId?: string, soldAt?: number): SaleResult => {
+      const now = Date.now();
+      if (soldAt !== undefined && (!Number.isFinite(soldAt) || soldAt > now + 60_000)) {
+        return { ok: false, error: 'Дата продажу не може бути в майбутньому' };
+      }
+      const ts = soldAt ?? now;
       const check = applySale(data, lines, paymentType, ts, customerId);
       if (!check.ok) return check;
       setData(prev => {

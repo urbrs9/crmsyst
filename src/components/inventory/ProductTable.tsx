@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Edit2, Trash2, PackageOpen, Zap, Check, X, ImageOff, Barcode as BarcodeIcon } from 'lucide-react';
+import { Edit2, Trash2, PackageOpen, ImageOff, Barcode as BarcodeIcon } from 'lucide-react';
 import { barcodeCoverage } from '../../lib/barcode';
 import type { Product } from '../../types/store';
 import { formatCurrency, cn } from '../../lib/utils';
@@ -9,11 +9,8 @@ import {
   MARGIN_TEXT_CLASS,
   STOCK_STATUS_CLASS,
   STOCK_STATUS_LABEL,
-  calcPricing,
-  clampDiscount,
   getStockStatus,
   getTotalStock,
-  parsePrice,
   productPricing,
 } from '../../lib/inventory';
 
@@ -21,7 +18,6 @@ interface ProductTableProps {
   products: Product[];
   onEdit: (product: Product) => void;
   onDelete: (product: Product) => void;
-  onQuickSave: (product: Product) => void;
   onLabels: (product: Product) => void;
   /** A scanned / searched barcode: the matching variant chip is highlighted. */
   highlightBarcode?: string;
@@ -42,102 +38,7 @@ const Thumb: React.FC<{ src?: string }> = ({ src }) => {
   );
 };
 
-const smallInput =
-  'w-full px-2 py-1.5 text-sm bg-white border border-brand-accent/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-accent/30';
-
-/** Inline editor for the most frequent changes: prices, discount and stock per variant. */
-const QuickEditRow: React.FC<{ product: Product; onSave: (p: Product) => void; onCancel: () => void }> = ({ product, onSave, onCancel }) => {
-  const [cost, setCost] = useState(String(product.costPrice));
-  const [retail, setRetail] = useState(String(product.retailPrice));
-  const [discount, setDiscount] = useState(String(product.discountPercent));
-  const [qty, setQty] = useState<Record<string, string>>(() =>
-    Object.fromEntries(product.variants.map(v => [v.id, String(v.quantity)]))
-  );
-
-  const pricing = calcPricing(parsePrice(cost), parsePrice(retail), parsePrice(discount));
-  const retailInvalid = parsePrice(retail) <= 0;
-
-  const save = () => {
-    if (retailInvalid) return;
-    onSave({
-      ...product,
-      costPrice: Math.max(0, parsePrice(cost)),
-      retailPrice: Math.max(0, parsePrice(retail)),
-      discountPercent: clampDiscount(parsePrice(discount)),
-      variants: product.variants.map(v => ({ ...v, quantity: Math.max(0, Math.floor(parsePrice(qty[v.id] ?? '0'))) })),
-    });
-  };
-
-  const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') save();
-    if (e.key === 'Escape') onCancel();
-  };
-
-  return (
-    <tr className="bg-brand-accent/5 border-b border-brand-accent/15">
-      <td colSpan={6} className="px-4 py-4" onKeyDown={onKey}>
-        <div className="flex flex-col lg:flex-row gap-5">
-          <div className="grid grid-cols-3 gap-3 lg:w-96 shrink-0">
-            <label className="text-[11px] font-semibold uppercase text-brand-text/60 space-y-1">
-              <span>Закупівля</span>
-              <input className={smallInput} type="number" min={0} value={cost} onChange={e => setCost(e.target.value)} autoFocus />
-            </label>
-            <label className="text-[11px] font-semibold uppercase text-brand-text/60 space-y-1">
-              <span>Роздріб</span>
-              <input className={cn(smallInput, retailInvalid && 'border-red-400')} type="number" min={0} value={retail} onChange={e => setRetail(e.target.value)} />
-            </label>
-            <label className="text-[11px] font-semibold uppercase text-brand-text/60 space-y-1">
-              <span>Знижка %</span>
-              <input className={smallInput} type="number" min={0} max={100} value={discount} onChange={e => setDiscount(e.target.value)} />
-            </label>
-            <div className="col-span-3 text-xs text-brand-text/70">
-              Продаж: <b>{formatCurrency(pricing.finalPrice)}</b> · Прибуток:{' '}
-              <b className={MARGIN_TEXT_CLASS[pricing.level]}>{formatCurrency(pricing.profit)}</b> · Маржа:{' '}
-              <b className={MARGIN_TEXT_CLASS[pricing.level]}>{pricing.marginPercent.toFixed(1)}%</b>
-            </div>
-          </div>
-
-          <div className="flex-1">
-            <div className="text-[11px] font-semibold uppercase text-brand-text/60 mb-1">Залишки по варіантах</div>
-            {product.variants.length === 0 ? (
-              <p className="text-xs text-brand-text/50">Немає варіантів — додайте їх через повне редагування.</p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {product.variants.map(v => (
-                  <label key={v.id} className="flex items-center gap-1.5 bg-white border border-brand-accent/20 rounded-lg pl-2 pr-1 py-1 text-xs">
-                    <span className="font-medium whitespace-nowrap">
-                      {v.size}
-                      {v.color && <span className="text-brand-text/50"> · {v.color}</span>}
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      className="w-16 px-1.5 py-1 text-sm text-center border border-brand-accent/20 rounded-md focus:outline-none focus:ring-2 focus:ring-brand-accent/30"
-                      value={qty[v.id] ?? ''}
-                      onChange={e => setQty(prev => ({ ...prev, [v.id]: e.target.value }))}
-                    />
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="flex lg:flex-col gap-2 justify-end">
-            <button type="button" onClick={save} disabled={retailInvalid} className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-brand-primary text-brand-on-primary text-sm hover:bg-brand-primary-dark disabled:opacity-50">
-              <Check size={16} /> Зберегти
-            </button>
-            <button type="button" onClick={onCancel} className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg border border-brand-accent/30 text-sm hover:bg-white">
-              <X size={16} /> Скасувати
-            </button>
-          </div>
-        </div>
-      </td>
-    </tr>
-  );
-};
-
-const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onDelete, onQuickSave, onLabels, highlightBarcode }) => {
-  const [quickEditId, setQuickEditId] = useState<string | null>(null);
+const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onDelete, onLabels, highlightBarcode }) => {
 
   if (products.length === 0) {
     return (
@@ -166,11 +67,10 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onDelete,
             const totalQty = getTotalStock(p.variants);
             const status = getStockStatus(p.variants);
             const pricing = productPricing(p);
-            const isQuick = quickEditId === p.id;
 
             return (
               <React.Fragment key={p.id}>
-                <tr className={cn('border-b border-brand-accent/10 hover:bg-brand-accent/5 transition-colors', isQuick && 'bg-brand-accent/5')}>
+                <tr className={'border-b border-brand-accent/10 hover:bg-brand-accent/5 transition-colors'}>
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-3">
                       <Thumb key={(p.photos[0] ?? '').slice(-48)} src={p.photos[0]} />
@@ -241,14 +141,6 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onDelete,
                   </td>
                   <td className="py-3 px-4">
                     <div className="flex items-center justify-center gap-1">
-                      <button
-                        type="button"
-                        title="Швидке редагування"
-                        onClick={() => setQuickEditId(isQuick ? null : p.id)}
-                        className={cn('p-1.5 rounded-lg transition-colors', isQuick ? 'bg-brand-primary text-brand-on-primary' : 'text-amber-600 hover:bg-amber-50')}
-                      >
-                        <Zap size={16} />
-                      </button>
                       <button type="button" title="Штрихкоди / Етикетки" onClick={() => onLabels(p)} className="p-1.5 rounded-lg text-brand-text/70 hover:bg-brand-accent/15 transition-colors">
                         <BarcodeIcon size={16} />
                       </button>
@@ -261,16 +153,6 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onDelete,
                     </div>
                   </td>
                 </tr>
-                {isQuick && (
-                  <QuickEditRow
-                    product={p}
-                    onCancel={() => setQuickEditId(null)}
-                    onSave={updated => {
-                      onQuickSave(updated);
-                      setQuickEditId(null);
-                    }}
-                  />
-                )}
               </React.Fragment>
             );
           })}

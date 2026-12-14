@@ -11,6 +11,8 @@ import DashboardPage from './pages/DashboardPage';
 import ForecastsPage from './pages/ForecastsPage';
 import CustomersPage from './pages/CustomersPage';
 import SettingsPage from './pages/SettingsPage';
+import InstructionsPage from './pages/InstructionsPage';
+import SalesPage from './pages/SalesPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import UpdateBanner from './components/layout/UpdateBanner';
@@ -61,9 +63,11 @@ function MainShell() {
         <Header activeTab={activeTab} onLock={lock} onNavigate={navigate} />
         {activeTab === 'dashboard' && <DashboardPage onNavigate={navigate} />}
         {activeTab === 'forecasts' && <ForecastsPage onNavigate={navigate} />}
+        {activeTab === 'sales' && <SalesPage />}
         {activeTab === 'inventory' && <InventoryPage key={inventoryPreset.key} preset={inventoryPreset.preset} />}
         {activeTab === 'customers' && <CustomersPage />}
         {activeTab === 'settings' && <SettingsPage />}
+        {activeTab === 'help' && <InstructionsPage onNavigate={navigate} />}
       </main>
     </div>
     {locked && <LockScreen onUnlock={unlock} />}

@@ -294,7 +294,6 @@ const InventoryPage: React.FC<InventoryPageProps> = ({ preset }) => {
             products={filteredProducts}
             onEdit={handleOpenForm}
             onDelete={handleDelete}
-            onQuickSave={updateProduct}
             onLabels={p => setLabelsProductId(p.id)}
             highlightBarcode={barcodeHit?.variant.barcode}
           />

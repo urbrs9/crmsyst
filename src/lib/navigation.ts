@@ -1,7 +1,7 @@
-import { ChartPie, ChartSpline, House, Settings2, UsersRound, Warehouse, type LucideIcon } from 'lucide-react';
+import { BookOpenText, ChartPie, ChartSpline, House, Settings2, ShoppingBag, UsersRound, Warehouse, type LucideIcon } from 'lucide-react';
 
 /** Every tab has a working page in App.tsx. */
-export type TabId = 'dashboard' | 'forecasts' | 'inventory' | 'customers' | 'settings';
+export type TabId = 'dashboard' | 'forecasts' | 'sales' | 'inventory' | 'customers' | 'settings' | 'help';
 
 export interface NavLeaf {
   kind: 'item';
@@ -36,9 +36,11 @@ export const NAV: NavEntry[] = [
       { kind: 'item', id: 'forecasts', label: 'Прогнози', icon: ChartSpline },
     ],
   },
-  { kind: 'item', id: 'inventory', label: 'Склад та Ціни', icon: Warehouse, section: 'Магазин' },
+  { kind: 'item', id: 'sales', label: 'Продажі', icon: ShoppingBag, section: 'Магазин' },
+  { kind: 'item', id: 'inventory', label: 'Склад та Ціни', icon: Warehouse },
   { kind: 'item', id: 'customers', label: 'Клієнти', icon: UsersRound },
   { kind: 'item', id: 'settings', label: 'Налаштування', icon: Settings2, section: 'Система' },
+  { kind: 'item', id: 'help', label: 'Інструкції', icon: BookOpenText },
 ];
 
 export const ALL_TABS: TabId[] = NAV.flatMap(e => (e.kind === 'group' ? e.children.map(c => c.id) : [e.id]));
