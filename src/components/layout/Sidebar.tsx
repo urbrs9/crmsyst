@@ -14,7 +14,7 @@ const itemBase = 'flex items-center w-full rounded-2xl transition-[background-co
 /** Active item: a white pill floating on the glass, icon in wine — as in the reference. */
 const NAV_ACTIVE = 'bg-white/95 text-brand-text font-semibold shadow-[0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_8%,_transparent),0_6px_16px_-8px_color-mix(in_oklab,_var(--color-shadow-ink)_30%,_transparent)]';
 const NAV_IDLE = 'text-brand-text/75 hover:text-brand-text hover:bg-white/45';
-const ICON_ACTIVE = 'text-brand-wine';
+const ICON_ACTIVE = 'text-brand-wine-ink';
 const ICON_IDLE = 'text-brand-accent-dark';
 
 /** Flyout sub-menu for a group while the sidebar is collapsed (fixed-positioned, so the nav's overflow can't clip it). */

@@ -14,7 +14,7 @@ const AuthLayout: React.FC<AuthLayoutProps> = ({ title, subtitle, children, foot
   <div className="min-h-screen bg-brand-bg text-brand-text flex items-start sm:items-center justify-center px-4 py-8 sm:py-12">
     <div className={cn('w-full', wide ? 'max-w-2xl' : 'max-w-md')}>
       <div className="flex items-center justify-center gap-2.5 mb-7 text-brand-accent-dark">
-        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-primary to-brand-primary-dark text-white flex items-center justify-center shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_6px_16px_-6px_color-mix(in_oklab,_var(--color-brand-primary-dark)_80%,_transparent)]">
+        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-primary to-brand-primary-dark text-brand-on-primary flex items-center justify-center shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_6px_16px_-6px_color-mix(in_oklab,_var(--color-brand-primary-dark)_80%,_transparent)]">
           <Store size={21} />
         </div>
         <span className="text-xl font-extrabold tracking-[-0.03em] text-brand-text">CRM POS</span>

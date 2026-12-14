@@ -12,7 +12,7 @@ export const Segmented = <T extends string | number>({ value, options, onChange,
     aria-label={label}
     className={cn(
       'inline-flex max-w-full overflow-x-auto rounded-full p-1 gap-0.5',
-      onDark ? 'bg-white/12 border border-white/20' : 'border border-white/70 bg-[var(--color-glass)] backdrop-blur shadow-[inset_0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_5%,_transparent)]'
+      onDark ? 'bg-paper/12 border border-paper/20' : 'border border-white/70 bg-[var(--color-glass)] backdrop-blur shadow-[inset_0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_5%,_transparent)]'
     )}
   >
     {options.map(o => (
@@ -24,8 +24,8 @@ export const Segmented = <T extends string | number>({ value, options, onChange,
         className={cn(
           'px-3 py-1.5 text-xs font-semibold rounded-full transition-[background-color,color,box-shadow] whitespace-nowrap',
           onDark
-            ? o.value === value ? 'bg-white text-brand-wine shadow-sm' : 'text-white/75 hover:text-white hover:bg-white/10'
-            : o.value === value ? 'bg-brand-primary text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_2px_6px_-2px_color-mix(in_oklab,_var(--color-brand-primary-dark)_70%,_transparent)]' : 'text-brand-text/65 hover:text-brand-text hover:bg-brand-accent/12'
+            ? o.value === value ? 'bg-paper text-brand-wine shadow-sm' : 'text-brand-on-primary/75 hover:text-brand-on-primary hover:bg-paper/10'
+            : o.value === value ? 'bg-brand-primary text-brand-on-primary shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_2px_6px_-2px_color-mix(in_oklab,_var(--color-brand-primary-dark)_70%,_transparent)]' : 'text-brand-text/65 hover:text-brand-text hover:bg-brand-accent/12'
         )}
       >
         {o.label}
@@ -70,10 +70,10 @@ export const Kpi: React.FC<{
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="size-9 rounded-full bg-white/75 border border-white text-brand-wine flex items-center justify-center shadow-[0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_8%,_transparent)]">
+        <span className="size-9 rounded-full bg-white/75 border border-white text-brand-wine-ink flex items-center justify-center shadow-[0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_8%,_transparent)]">
           {icon}
         </span>
-        {spark && <Sparkline values={spark} className="text-brand-wine/70" />}
+        {spark && <Sparkline values={spark} className="text-brand-wine-ink/70" />}
       </div>
       <div className={cn('mt-4 text-[1.35rem] leading-tight font-extrabold tracking-[-0.03em] tabular-nums truncate', tone ?? 'text-brand-text')}>{value}</div>
       <div className="mt-0.5 text-xs font-semibold text-brand-text/70 truncate">{label}</div>
