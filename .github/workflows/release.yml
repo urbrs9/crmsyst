@@ -1,11 +1,17 @@
 # Builds the Windows installer and publishes a GitHub Release with a signed update manifest (latest.json).
-# Run it by pushing a tag like v1.0.1 (the version must match package.json), or from the Actions tab.
+# To release: raise "version" in package.json and push to main. The release is tagged v<version> automatically.
+# Installed copies of the app see the new version and offer to update.
 name: Release (Windows)
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json', '.github/workflows/release.yml']
   workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
