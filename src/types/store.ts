@@ -9,10 +9,20 @@ export interface UserAccount {
   login: string;
   /** Salted hash of the password (see lib/auth.ts). */
   passwordHash?: string;
-  /** Plain password of demo / migrated legacy accounts (demo only). */
+  /**
+   * Plain password of an account saved by an older version. Replaced by `passwordHash`
+   * on the first successful login and never written for new accounts.
+   */
   legacyPassword?: string;
-  /** Demo account: the login screen shows its credentials. */
+  /** Demo account: the login screen shows the public demo credentials. */
   isDemo?: boolean;
+  /** Security question for password recovery (the text itself is not secret). */
+  securityQuestion?: string;
+  /** Salted SHA-256 of the normalised answer. */
+  securityAnswerHash?: string;
+  /** Salted SHA-256 of the recovery key (XXXX-XXXX-XXXX-XXXX). */
+  recoveryKeyHash?: string;
+  recoveryKeyCreatedAt?: number;
   createdAt: number;
 }
 

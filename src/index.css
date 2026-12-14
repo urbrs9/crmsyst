@@ -1,41 +1,153 @@
 @import "tailwindcss";
 
 @theme {
+  /* Brand palette — unchanged */
   --color-brand-bg: #F7F4EF;
   --color-brand-card: #FDFBF7;
   --color-brand-accent: #C8B6A6;
   --color-brand-accent-dark: #A4907C;
   --color-brand-text: #2C2623;
-  
+
   --color-status-olive: #A3B18A;
   --color-status-terracotta: #BC6C25;
   --color-status-powder: #DDBEA9;
 
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  /* Manrope: Cyrillic, crisp tabular figures for prices and stock */
+  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Warm, layered elevation derived from brand-text (no neutral grey) */
+  --shadow-soft: 0 1px 2px rgb(44 38 35 / 0.04), 0 2px 8px -2px rgb(44 38 35 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(44 38 35 / 0.05), 0 12px 28px -10px rgb(44 38 35 / 0.16);
+  --shadow-float: 0 4px 10px rgb(44 38 35 / 0.06), 0 28px 60px -16px rgb(44 38 35 / 0.28);
+
+  --animate-pop-in: pop-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-in: fade-in 160ms ease-out;
+
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.985); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
 }
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    scrollbar-color: rgb(164 144 124 / 0.45) transparent;
+  }
+
   body {
     @apply bg-brand-bg text-brand-text antialiased;
     font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    /* A barely-there warm light from the top keeps the beige from looking flat */
+    background-image: radial-gradient(120% 60% at 50% -10%, rgb(253 251 247 / 0.9), transparent 60%);
+    background-attachment: fixed;
   }
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-semibold text-brand-text;
+    letter-spacing: -0.015em;
+  }
+  h1 {
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+
+  ::selection {
+    background: rgb(200 182 166 / 0.45);
+  }
+
+  /* Numbers in tables line up */
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* One consistent, visible keyboard focus for every control */
+  :where(button, a, [role="radio"], [role="switch"], summary):focus-visible {
+    outline: 2px solid var(--color-brand-accent-dark);
+    outline-offset: 2px;
+    border-radius: 0.6rem;
+  }
+
+  /* Form fields: hover and focus states shared by every input in the app */
+  :where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+  }
+  :where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):hover:not(:disabled):not(:focus) {
+    border-color: rgb(164 144 124 / 0.55);
+  }
+  :where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):focus {
+    outline: none;
+    border-color: var(--color-brand-accent-dark);
+    box-shadow: 0 0 0 4px rgb(200 182 166 / 0.28);
+  }
+  ::placeholder {
+    color: rgb(44 38 35 / 0.36);
+  }
+
+  select {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23A4907C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    padding-right: 2.25rem !important;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(164 144 124 / 0.35);
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: padding-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(164 144 124 / 0.6);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
   }
 }
 
 @layer components {
   .btn-primary {
-    @apply px-4 py-2 bg-brand-accent hover:bg-brand-accent-dark text-white rounded-lg transition-colors duration-200 disabled:opacity-50;
+    @apply px-4 py-2 bg-brand-accent hover:bg-brand-accent-dark text-white rounded-xl font-semibold transition-colors duration-200 disabled:opacity-50;
   }
-  
+
+  /* Cards: hairline warm border + layered shadow; interactive cards lift slightly */
   .card {
-    @apply bg-brand-card border border-brand-accent/20 rounded-xl shadow-sm;
+    @apply bg-brand-card rounded-2xl;
+    border: 1px solid rgb(200 182 166 / 0.32);
+    box-shadow: var(--shadow-soft);
   }
-  
+  :is(button, a).card {
+    transition: box-shadow 200ms ease, transform 200ms ease, border-color 200ms ease;
+  }
+  :is(button, a).card:hover {
+    box-shadow: var(--shadow-lift);
+    transform: translateY(-1px);
+  }
+
   .input-field {
-    @apply w-full px-3 py-2 bg-white border border-brand-accent/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-accent/50 transition-all;
+    @apply w-full px-3 py-2 bg-white border border-brand-accent/30 rounded-xl;
+  }
+
+  /* Table rows: quieter dividers, warm hover */
+  .card table thead tr {
+    border-bottom-color: rgb(200 182 166 / 0.35);
+  }
+  .card table tbody tr {
+    border-bottom-color: rgb(200 182 166 / 0.18);
   }
 }
-

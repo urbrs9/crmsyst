@@ -1,14 +1,18 @@
 import type { AppData, Customer, Product, Sale, SaleItem, StoreProfile, UserAccount } from '../types/store';
 import { generateId } from './utils';
-import { toSessionUser } from './auth';
+import { hashPassword, toSessionUser } from './auth';
 import { generateEan13 } from './barcode';
 
-/** Demo owner account; its credentials are shown on the login screen. */
+/** Demo owner account; its public credentials are shown on the login screen (never stored in plain text). */
 export const DEMO_LOGIN = 'demo';
 export const DEMO_PASSWORD = 'demo123';
+const DEMO_USER_ID = 'user-demo';
 
-export function createDemoUser(): UserAccount {
-  return { id: 'user-demo', name: 'Олександр Демо', login: DEMO_LOGIN, legacyPassword: DEMO_PASSWORD, isDemo: true, createdAt: Date.now() };
+export async function createDemoUser(): Promise<UserAccount> {
+  return {
+    id: DEMO_USER_ID, name: 'Олександр Демо', login: DEMO_LOGIN, isDemo: true, createdAt: Date.now(),
+    passwordHash: await hashPassword(DEMO_PASSWORD, DEMO_USER_ID),
+  };
 }
 
 export function createDemoStore(): StoreProfile {
@@ -220,8 +224,8 @@ export function createDemoCatalog(userId?: string): Pick<AppData, 'products' | '
 }
 
 /** A complete demo workspace (store + demo user signed in). */
-export function createDemoWorkspace(): AppData {
-  const user = createDemoUser();
+export async function createDemoWorkspace(): Promise<AppData> {
+  const user = await createDemoUser();
   return {
     store: createDemoStore(),
     user,

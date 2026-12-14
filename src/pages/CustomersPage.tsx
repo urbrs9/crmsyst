@@ -182,7 +182,7 @@ const CustomersPage: React.FC = () => {
     <div className="max-w-7xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-brand-text">Клієнти</h1>
+          <h1 className="text-2xl sm:text-[1.75rem] font-extrabold tracking-[-0.025em] text-brand-text">Клієнти</h1>
           <p className="text-sm text-brand-text/50">База покупців, контакти та історія покупок</p>
         </div>
         <Button onClick={() => open()}>

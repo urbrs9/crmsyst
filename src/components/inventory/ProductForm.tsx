@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import type { Product, ProductVariant, Category } from '../../types/store';
-import { formatCurrency, generateId } from '../../lib/utils';
-import { CATEGORIES, calcPricing, clampDiscount, createVariant, parsePrice, variantKey } from '../../lib/inventory';
+import { generateId } from '../../lib/utils';
+import { CATEGORIES, clampDiscount, createVariant, parsePrice, variantKey } from '../../lib/inventory';
+import { useStore } from '../../context/StoreContext';
 import { normalizeBarcode, variantBarcodeErrors } from '../../lib/barcode';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
@@ -24,6 +25,7 @@ type Errors = Partial<Record<'name' | 'sku' | 'variants' | keyof PriceDraft, str
 const toDraft = (n: number | undefined) => (n ? String(n) : '');
 
 const ProductForm: React.FC<ProductFormProps> = ({ initialData, existingSkus, otherBarcodes, onSubmit, onCancel }) => {
+  const storeName = useStore().data.store?.name ?? '';
   const [name, setName] = useState(initialData?.name ?? '');
   const [sku, setSku] = useState(initialData?.sku ?? '');
   const [brand, setBrand] = useState(initialData?.brand ?? '');
@@ -62,10 +64,6 @@ const ProductForm: React.FC<ProductFormProps> = ({ initialData, existingSkus, ot
 
   /** Rows the user actually filled (an empty placeholder row is dropped on save). */
   const keptVariants = () => variants.filter(v => v.size.trim() || v.color.trim() || v.quantity > 0 || normalizeBarcode(v.barcode ?? ''));
-
-  const pricing = calcPricing(parsePrice(prices.costPrice), parsePrice(prices.retailPrice), parsePrice(prices.discountPercent));
-  const priceLabel = formatCurrency(pricing.finalPrice);
-  const oldPriceLabel = pricing.discountAmount > 0 ? formatCurrency(parsePrice(prices.retailPrice)) : undefined;
 
   const handleSubmit = (ev: React.SyntheticEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -126,9 +124,14 @@ const ProductForm: React.FC<ProductFormProps> = ({ initialData, existingSkus, ot
         onChange={setVariants}
         error={errors.variants}
         takenBarcodes={otherBarcodes}
-        productName={name.trim()}
-        priceLabel={priceLabel}
-        oldPriceLabel={oldPriceLabel}
+        labelProduct={{
+          name: name.trim(),
+          sku: sku.trim(),
+          retailPrice: parsePrice(prices.retailPrice),
+          discountPercent: clampDiscount(parsePrice(prices.discountPercent)),
+          costPrice: parsePrice(prices.costPrice),
+        }}
+        storeName={storeName}
       />
 
       <div className="flex gap-4 pt-4 border-t border-brand-accent/10">

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useId } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
@@ -11,41 +11,47 @@ interface ModalProps {
 }
 
 const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, className }) => {
+  const titleId = useId();
+
   useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+    if (!isOpen) return;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = 'unset';
-    }
-  }, [isOpen]);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-      <div 
-        className="absolute inset-0 bg-brand-text/40 backdrop-blur-sm transition-opacity" 
-        onClick={onClose}
-      />
-      <div className={cn(
-        "relative bg-brand-card w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-2xl shadow-2xl flex flex-col animate-in fade-in zoom-in duration-200",
-        className
-      )}>
-        <div className="flex items-center justify-between p-6 border-b border-brand-accent/10">
-          <h3 className="text-xl font-bold text-brand-text">{title}</h3>
-          <button 
+      <div className="absolute inset-0 bg-brand-text/35 backdrop-blur-[3px] animate-fade-in" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className={cn(
+          'relative bg-brand-card w-full max-w-2xl max-h-[90vh] overflow-hidden rounded-[1.25rem] border border-white/60 shadow-[var(--shadow-float)] flex flex-col animate-pop-in',
+          className
+        )}
+      >
+        <div className="flex items-center justify-between gap-4 px-6 py-5 border-b border-brand-accent/20 bg-gradient-to-b from-white/60 to-transparent">
+          <h3 id={titleId} className="text-lg sm:text-xl font-bold text-brand-text tracking-[-0.02em]">
+            {title}
+          </h3>
+          <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-brand-accent/10 text-brand-text/60 transition-colors"
+            aria-label="Закрити"
+            className="shrink-0 p-2 rounded-xl text-brand-text/55 hover:text-brand-text hover:bg-brand-accent/15 transition-colors"
           >
             <X size={20} />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-6">
-          {children}
-        </div>
+        <div className="flex-1 overflow-y-auto p-6">{children}</div>
       </div>
     </div>
   );

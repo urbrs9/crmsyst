@@ -42,6 +42,18 @@ export const DEFAULT_TAB: TabId = 'dashboard';
 export const isTabId = (v: unknown): v is TabId => typeof v === 'string' && (ALL_TABS as string[]).includes(v);
 export const groupContains = (g: NavGroup, tab: TabId) => g.children.some(c => c.id === tab);
 
+/** Breadcrumb-style title for the header: "Аналітика / Прогнози". */
+export function tabTitle(tab: TabId): string {
+  for (const e of NAV) {
+    if (e.kind === 'item' && e.id === tab) return e.label;
+    if (e.kind === 'group') {
+      const c = e.children.find(x => x.id === tab);
+      if (c) return `${e.label} / ${c.label}`;
+    }
+  }
+  return '';
+}
+
 /* ---------------- UI preferences (survive F5) ---------------- */
 
 export interface UiPrefs {

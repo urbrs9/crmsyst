@@ -58,7 +58,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       {/* Greeting */}
       <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-bold text-brand-text truncate">Привіт, {firstName(data.currentUser?.name)}!</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.03em] text-brand-text truncate">Привіт, {firstName(data.currentUser?.name)}!</h1>
           <p className="mt-1 text-sm text-brand-text/55">
             <time dateTime={isoLocalDate(now)}>{capitalize(longDate.format(now))}</time>
             {data.store?.name && <span className="text-brand-text/40"> · {data.store.name}</span>}

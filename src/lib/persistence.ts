@@ -16,8 +16,22 @@ type LegacyEmployee = { id?: string; name?: string; email?: string; role?: strin
  * becomes the single account; the PIN hash format is compatible, so the old PIN works as the password.
  */
 function migrateUser(parsed: Record<string, unknown>): UserAccount | null {
-  const u = parsed.user as UserAccount | undefined;
-  if (u && typeof u === 'object' && typeof u.id === 'string' && typeof u.login === 'string') return u;
+  const u = parsed.user as (UserAccount & { password?: unknown }) | undefined;
+  if (u && typeof u === 'object' && typeof u.id === 'string' && typeof u.login === 'string') {
+    // Very old accounts kept a plain `password` field: keep it only as legacyPassword (migrated to a hash
+    // on the next successful login) and never carry the `password` key forward.
+    const { password, ...rest } = u;
+    const plain = typeof password === 'string' && password ? password : undefined;
+    const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
+    return {
+      ...rest,
+      passwordHash: str(rest.passwordHash),
+      legacyPassword: str(rest.passwordHash) ? undefined : str(rest.legacyPassword) ?? plain,
+      securityQuestion: str(rest.securityQuestion),
+      securityAnswerHash: str(rest.securityAnswerHash),
+      recoveryKeyHash: str(rest.recoveryKeyHash),
+    };
+  }
   const staff = Array.isArray(parsed.employees) ? (parsed.employees as LegacyEmployee[]).filter(e => e && typeof e.id === 'string') : [];
   const owner = staff.find(e => e.role === 'superadmin') ?? staff[0];
   if (!owner?.id) return null;

@@ -4,6 +4,7 @@ import { createDemoCatalog, createDemoWorkspace, generateDemoSales } from '../li
 import { STORAGE_KEY, createEmptyData, loadData } from '../lib/persistence';
 import { toSessionUser } from '../lib/auth';
 import { setDefaultCurrency } from '../lib/utils';
+import { setSessionLocked } from '../lib/security';
 import { applyRefund, applySale, type NewSaleLine, type RefundLine } from '../lib/sales';
 
 export type { NewSaleLine, RefundLine };
@@ -22,7 +23,11 @@ interface StoreContextType {
   /** Creates the store and owner account (replacing anything stored), and signs the owner in. */
   registerStore: (input: RegisterStoreInput) => void;
   /** Opens a ready demo workspace (demo store + demo user signed in). */
-  openDemoWorkspace: () => void;
+  openDemoWorkspace: () => Promise<void>;
+  /** Replaces a legacy plain password / weak hash with a SHA-256 hash after a successful login. */
+  migratePasswordHash: (passwordHash: string) => void;
+  /** Replaces the whole database with a validated backup. The session survives only for the same account. */
+  restoreBackup: (data: AppData) => void;
   /** Starts a session for the registered user. Credentials must be verified by the caller. */
   signIn: () => void;
   /** Clears the session only; store, user, products, customers and sales stay in localStorage. */
@@ -31,7 +36,11 @@ interface StoreContextType {
   resetAll: () => void;
   /* ---- settings ---- */
   updateStore: (patch: Partial<Omit<StoreProfile, 'id'>>) => void;
-  updateUser: (patch: Partial<Pick<UserAccount, 'name' | 'login' | 'passwordHash'>>) => void;
+  /**
+   * Updates the account. A new passwordHash drops any legacy password and the demo flag;
+   * a new recoveryKeyHash stamps recoveryKeyCreatedAt.
+   */
+  updateUser: (patch: Partial<Pick<UserAccount, 'name' | 'login' | 'passwordHash' | 'securityQuestion' | 'securityAnswerHash' | 'recoveryKeyHash'>>) => void;
   /** Replaces products, customers and sales with demo ones; the store and account are kept. */
   loadDemoCatalog: () => void;
   /** Replaces sales history with generated demo sales for the current products and customers. */
@@ -88,21 +97,39 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   /* ---- auth / onboarding ---- */
 
   const registerStore = useCallback(({ store, user, withDemoData }: RegisterStoreInput) => {
+    setSessionLocked(false);
     const catalog = withDemoData ? createDemoCatalog(user.id) : { products: [], customers: [], sales: [] };
     setData({ store, user, currentUser: toSessionUser(user), ...catalog, sessions: [] });
   }, []);
 
-  const openDemoWorkspace = useCallback(() => setData(createDemoWorkspace()), []);
+  const openDemoWorkspace = useCallback(async () => setData(await createDemoWorkspace()), []);
 
+  const migratePasswordHash = useCallback((passwordHash: string) => {
+    setData(prev => (prev.user ? { ...prev, user: { ...prev.user, passwordHash, legacyPassword: undefined } } : prev));
+  }, []);
+
+  const restoreBackup = useCallback((next: AppData) => {
+    setData(prev => ({
+      ...next,
+      currentUser: prev.currentUser && next.user && prev.currentUser.id === next.user.id ? toSessionUser(next.user) : null,
+    }));
+  }, []);
+
+  // A fresh login, a logout or a reset always starts unlocked.
   const signIn = useCallback(() => {
+    setSessionLocked(false);
     setData(prev => (prev.user ? { ...prev, currentUser: toSessionUser(prev.user) } : prev));
   }, []);
 
   const logout = useCallback(() => {
+    setSessionLocked(false);
     setData(prev => ({ ...prev, currentUser: null }));
   }, []);
 
-  const resetAll = useCallback(() => setData(createEmptyData()), []);
+  const resetAll = useCallback(() => {
+    setSessionLocked(false);
+    setData(createEmptyData());
+  }, []);
 
   /* ---- settings ---- */
 
@@ -110,11 +137,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setData(prev => (prev.store ? { ...prev, store: { ...prev.store, ...patch } } : prev));
   }, []);
 
-  const updateUser = useCallback((patch: Partial<Pick<UserAccount, 'name' | 'login' | 'passwordHash'>>) => {
+  const updateUser = useCallback((patch: Partial<Pick<UserAccount, 'name' | 'login' | 'passwordHash' | 'securityQuestion' | 'securityAnswerHash' | 'recoveryKeyHash'>>) => {
     setData(prev => {
       if (!prev.user) return prev;
       // A new password hash replaces any legacy/demo plain password.
-      const user: UserAccount = { ...prev.user, ...patch, ...(patch.passwordHash ? { legacyPassword: undefined, isDemo: false } : {}) };
+      const user: UserAccount = {
+        ...prev.user,
+        ...patch,
+        ...(patch.passwordHash ? { legacyPassword: undefined, isDemo: false } : {}),
+        ...(patch.recoveryKeyHash ? { recoveryKeyCreatedAt: Date.now() } : {}),
+      };
       return { ...prev, user, currentUser: prev.currentUser ? toSessionUser(user) : null };
     });
   }, []);
@@ -197,6 +229,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         data,
         registerStore,
         openDemoWorkspace,
+        migratePasswordHash,
+        restoreBackup,
         signIn,
         logout,
         resetAll,

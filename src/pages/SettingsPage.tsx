@@ -1,25 +1,14 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, Database, KeyRound, Store, Trash2, UserRound } from 'lucide-react';
+import { AlertTriangle, Database, KeyRound, Store, Trash2, UserRound } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { useGuard } from '../hooks/useGuard';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
-import { CURRENCIES, hashSecret, normalizeLogin, validateLogin, validatePassword, verifyPassword } from '../lib/auth';
-
-const Section: React.FC<{ icon: React.ReactNode; title: string; description?: string; children: React.ReactNode }> = ({ icon, title, description, children }) => (
-  <section className="card p-5 sm:p-6">
-    <h2 className="flex items-center gap-2 text-base font-bold">{icon}{title}</h2>
-    {description && <p className="text-sm text-brand-text/55 mt-1">{description}</p>}
-    <div className="mt-5">{children}</div>
-  </section>
-);
-
-const Saved: React.FC<{ show: boolean; text?: string }> = ({ show, text = 'Збережено' }) =>
-  show ? (
-    <span className="inline-flex items-center gap-1 text-sm text-green-700" role="status">
-      <CheckCircle2 size={16} /> {text}
-    </span>
-  ) : null;
+import { Saved, Section } from '../components/settings/Section';
+import SecuritySection from '../components/settings/SecuritySection';
+import BackupSection from '../components/settings/BackupSection';
+import { CURRENCIES, InsecureContextError, MAX_LOGIN_ATTEMPTS, hashPassword, normalizeLogin, validateLogin, validatePassword, verifyPassword } from '../lib/auth';
 
 const num = (s: string) => Number(s.replace(',', '.'));
 
@@ -93,6 +82,7 @@ const AccountSection: React.FC = () => {
   const [pwErr, setPwErr] = useState<{ current?: string; pw?: string; pw2?: string }>({});
   const [pwSaved, setPwSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const guard = useGuard('login');
 
   const saveProfile = (ev: React.SyntheticEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -116,13 +106,27 @@ const AccountSection: React.FC = () => {
     else if (pw === current) e.pw = 'Новий пароль має відрізнятися від поточного';
     if (pw !== pw2) e.pw2 = 'Паролі не збігаються';
     if (!e.current) {
-      setBusy(true);
-      if (!(await verifyPassword(user, current))) e.current = 'Поточний пароль невірний';
-      setBusy(false);
+      // Shares the login brute-force counter: settings must not become a way around the lockout.
+      if (guard.locked) e.current = `Забагато спроб. Спробуйте через ${guard.secondsLeft} с.`;
+      else {
+        setBusy(true);
+        const ok = await verifyPassword(user, current);
+        setBusy(false);
+        if (ok) guard.success();
+        else {
+          const s = guard.fail();
+          e.current = s.lockedUntil ? 'Забагато невдалих спроб — зачекайте 30 с.' : `Поточний пароль невірний. Залишилось спроб: ${MAX_LOGIN_ATTEMPTS - s.fails}.`;
+        }
+      }
     }
     setPwErr(e);
     if (Object.keys(e).length) return;
-    updateUser({ passwordHash: await hashSecret(pw, user.id) });
+    try {
+      updateUser({ passwordHash: await hashPassword(pw, user.id) });
+    } catch (err) {
+      setPwErr({ current: err instanceof InsecureContextError ? err.message : 'Не вдалося змінити пароль' });
+      return;
+    }
     setCurrent('');
     setPw('');
     setPw2('');
@@ -222,11 +226,13 @@ const DataSection: React.FC = () => {
 const SettingsPage: React.FC = () => (
   <div className="max-w-4xl mx-auto space-y-6">
     <div>
-      <h1 className="text-2xl font-bold text-brand-text">Налаштування</h1>
+      <h1 className="text-2xl sm:text-[1.75rem] font-extrabold tracking-[-0.025em] text-brand-text">Налаштування</h1>
       <p className="text-sm text-brand-text/50">Магазин, обліковий запис і дані</p>
     </div>
     <StoreSection />
     <AccountSection />
+    <SecuritySection />
+    <BackupSection />
     <DataSection />
   </div>
 );

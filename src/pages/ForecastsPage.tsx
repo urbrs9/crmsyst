@@ -51,7 +51,7 @@ const ForecastsPage: React.FC<ForecastsPageProps> = ({ onNavigate }) => {
     <div className="max-w-6xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-brand-text">Прогнози</h1>
+          <h1 className="text-2xl sm:text-[1.75rem] font-extrabold tracking-[-0.025em] text-brand-text">Прогнози</h1>
           <p className="text-sm text-brand-text/50">Очікувані виручка й прибуток та товари, які варто пустити в розпродаж</p>
         </div>
         <span className={cn('self-start sm:self-auto text-[11px] font-semibold px-2 py-1 rounded-full', CONFIDENCE[basis.confidence].cls)}>

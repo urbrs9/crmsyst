@@ -14,6 +14,7 @@ import { generateEan13, normalizeBarcode, variantBarcodeErrors } from '../../lib
 import { cn } from '../../lib/utils';
 import Button from '../ui/Button';
 import BarcodeLabel from '../barcode/BarcodeLabel';
+import { buildLabelContent, loadLabelDesign, type LabelSource } from '../../lib/labelDesign';
 
 interface VariantEditorProps {
   variants: ProductVariant[];
@@ -22,16 +23,17 @@ interface VariantEditorProps {
   error?: string;
   /** Barcodes used by *other* products (for uniqueness). */
   takenBarcodes: Set<string>;
-  /** For the label preview. */
-  productName: string;
-  priceLabel: string;
-  oldPriceLabel?: string;
+  /** For the label preview (uses the saved label design). */
+  labelProduct: LabelSource['product'];
+  storeName: string;
 }
 
 const cellInput =
   'w-full px-3 py-2 text-sm bg-white border border-brand-accent/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand-accent/30';
 
-const VariantEditor: React.FC<VariantEditorProps> = ({ variants, category, onChange, error, takenBarcodes, productName, priceLabel, oldPriceLabel }) => {
+const VariantEditor: React.FC<VariantEditorProps> = ({ variants, category, onChange, error, takenBarcodes, labelProduct, storeName }) => {
+  // The label designer's saved settings; the barcode is always shown here since this preview sits next to the code field.
+  const [labelDesign] = useState(() => ({ ...loadLabelDesign(), showBarcode: true }));
   const [bulkColor, setBulkColor] = useState('');
   const [bulkSizes, setBulkSizes] = useState<string[]>([]);
   const [showBulk, setShowBulk] = useState(false);
@@ -231,7 +233,7 @@ const VariantEditor: React.FC<VariantEditorProps> = ({ variants, category, onCha
                   </button>
                 </div>
 
-                {preview && <BarcodeLabel barcode={code} name={productName} size={v.size} color={v.color} price={priceLabel} oldPrice={oldPriceLabel} />}
+                {preview && <BarcodeLabel content={buildLabelContent(labelDesign, { product: labelProduct, variant: { ...v, barcode: code }, storeName })} />}
                 {dup && <p className="text-[11px] text-red-500 px-1">Така комбінація розміру й кольору вже існує</p>}
                 {codeError && <p className="text-[11px] text-red-500 px-1">{codeError}</p>}
               </div>

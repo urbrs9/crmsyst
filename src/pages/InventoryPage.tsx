@@ -169,7 +169,7 @@ const InventoryPage: React.FC<InventoryPageProps> = ({ preset }) => {
       <div className="max-w-7xl mx-auto space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-brand-text">Склад та Ціни</h1>
+            <h1 className="text-2xl sm:text-[1.75rem] font-extrabold tracking-[-0.025em] text-brand-text">Склад та Ціни</h1>
             <p className="text-sm text-brand-text/50">Управління товарами, варіантами та ціноутворенням</p>
           </div>
           <div className="flex gap-2">
@@ -301,7 +301,13 @@ const InventoryPage: React.FC<InventoryPageProps> = ({ preset }) => {
         </div>
       </div>
 
-      <LabelsModal product={labelsProduct} allProducts={data.products} onClose={() => setLabelsProductId(null)} onSave={updateProduct} />
+      <LabelsModal
+        product={labelsProduct}
+        allProducts={data.products}
+        storeName={data.store?.name ?? ''}
+        onClose={() => setLabelsProductId(null)}
+        onSave={updateProduct}
+      />
 
       <Modal isOpen={isFormOpen} onClose={closeForm} title={editingProduct ? 'Редагувати товар' : 'Новий товар'} className="max-w-3xl">
         <ProductForm
