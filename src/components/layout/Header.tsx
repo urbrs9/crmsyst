@@ -1,5 +1,5 @@
 import React from 'react';
-import { DatabaseBackup, Lock, Timer } from 'lucide-react';
+import { DatabaseBackup, Lock, Moon, Sun, Timer } from 'lucide-react';
 import { useSecurityPrefs } from '../../hooks/useSecurityPrefs';
 import { AUTO_LOCK_LABEL, BACKUP_WARN_DAYS, backupStatus } from '../../lib/security';
 import { tabTitle, type TabId } from '../../lib/navigation';
@@ -40,7 +40,7 @@ const Header: React.FC<HeaderProps> = ({ activeTab, onLock, onNavigate }) => {
           >
             <Timer size={13} /> {prefs.autoLockMinutes ? `Автоблок: ${AUTO_LOCK_LABEL[prefs.autoLockMinutes]}` : 'Автоблок вимкнено'}
           </span>
-          <div role="radiogroup" aria-label="Тема оформлення" className="inline-flex items-center p-0.5 rounded-full border border-white/70 bg-[var(--color-glass)] backdrop-blur">
+          <div role="radiogroup" aria-label="Тема оформлення" className="inline-flex items-center p-0.5 rounded-full border border-[var(--color-glass-edge)] bg-[var(--color-glass)] backdrop-blur">
             {THEMES.map(t => (
               <button
                 key={t.id}
@@ -51,10 +51,10 @@ const Header: React.FC<HeaderProps> = ({ activeTab, onLock, onNavigate }) => {
                 title={`Тема: ${t.label}`}
                 className={cn(
                   'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors',
-                  theme === t.id ? 'bg-brand-primary text-white shadow-sm' : 'text-brand-text/60 hover:text-brand-text hover:bg-brand-accent/10'
+                  theme === t.id ? 'bg-brand-primary text-brand-on-primary shadow-sm' : 'text-brand-text/60 hover:text-brand-text hover:bg-brand-accent/10'
                 )}
               >
-                <span className="size-2.5 rounded-full ring-1 ring-white/70" style={{ background: theme === t.id ? "#fff" : t.swatch }} />
+                {t.id === 'dark' ? <Moon size={14} aria-hidden /> : <Sun size={14} aria-hidden />}
                 <span className="hidden sm:inline">{t.label}</span>
               </button>
             ))}
@@ -63,7 +63,7 @@ const Header: React.FC<HeaderProps> = ({ activeTab, onLock, onNavigate }) => {
             type="button"
             onClick={onLock}
             title="Заблокувати екран (дані й кошик зберігаються)"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-semibold bg-brand-text text-white border border-brand-text shadow-[0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_5%,_transparent)] hover:bg-brand-wine hover:border-brand-wine transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-sm font-semibold bg-brand-text text-brand-bg border border-brand-text shadow-[0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_5%,_transparent)] hover:bg-brand-wine hover:border-brand-wine transition-colors"
           >
             <Lock size={15} /> <span className="hidden sm:inline">Заблокувати</span>
           </button>

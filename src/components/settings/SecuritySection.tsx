@@ -184,7 +184,7 @@ const SecuritySection: React.FC = () => {
               role="radio"
               aria-checked={prefs.autoLockMinutes === m}
               onClick={() => saveSecurityPrefs({ autoLockMinutes: m })}
-              className={cn('px-3 py-1.5 text-xs font-medium rounded-lg transition-colors', prefs.autoLockMinutes === m ? 'bg-brand-primary text-white shadow-sm' : 'text-brand-text/70 hover:bg-brand-accent/10')}
+              className={cn('px-3 py-1.5 text-xs font-medium rounded-lg transition-colors', prefs.autoLockMinutes === m ? 'bg-brand-primary text-brand-on-primary shadow-sm' : 'text-brand-text/70 hover:bg-brand-accent/10')}
             >
               {AUTO_LOCK_LABEL[m]}
             </button>

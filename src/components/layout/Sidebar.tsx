@@ -13,8 +13,8 @@ interface SidebarProps {
 const itemBase = 'flex items-center w-full rounded-2xl transition-[background-color,color,box-shadow] duration-150 text-left';
 /** Active item: a white pill floating on the glass, icon in wine — as in the reference. */
 const NAV_ACTIVE = 'bg-white/95 text-brand-text font-semibold shadow-[0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_8%,_transparent),0_6px_16px_-8px_color-mix(in_oklab,_var(--color-shadow-ink)_30%,_transparent)]';
-const NAV_IDLE = 'text-brand-text/75 hover:text-brand-text hover:bg-white/45';
-const ICON_ACTIVE = 'text-brand-wine';
+const NAV_IDLE = 'text-brand-text/80 hover:text-brand-text hover:bg-white/40';
+const ICON_ACTIVE = 'text-brand-wine-ink';
 const ICON_IDLE = 'text-brand-accent-dark';
 
 /** Flyout sub-menu for a group while the sidebar is collapsed (fixed-positioned, so the nav's overflow can't clip it). */
@@ -180,7 +180,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
   return (
     <aside
       className={cn(
-        'glass-panel flex flex-col shrink-0 m-2 sm:m-3 mr-0 sm:mr-0 rounded-[1.75rem] transition-[width] duration-300 h-[calc(100vh-1rem)] sm:h-[calc(100vh-1.5rem)] sticky top-2 sm:top-3 z-30',
+        'sidebar-panel flex flex-col shrink-0 m-2 sm:m-3 mr-0 sm:mr-0 rounded-[1.75rem] transition-[width] duration-300 h-[calc(100vh-1rem)] sm:h-[calc(100vh-1.5rem)] sticky top-2 sm:top-3 z-30',
         isCollapsed ? 'w-20' : 'w-64'
       )}
     >
@@ -211,7 +211,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
               (isCollapsed ? (
                 <div className="mx-auto my-3 h-px w-8 bg-brand-accent/30" aria-hidden />
               ) : (
-                <div className="px-3 pt-4 pb-1.5 text-[11px] font-semibold text-brand-text/40">{entry.section}</div>
+                <div className="px-3 pt-4 pb-1.5 text-[11px] font-semibold text-brand-text/50">{entry.section}</div>
               ))}
             {entry.kind === 'group' ? renderGroup(entry) : renderLeaf(entry)}
           </React.Fragment>

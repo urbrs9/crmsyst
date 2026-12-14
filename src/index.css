@@ -2,8 +2,16 @@
 
 @theme {
   /* Brand palette — unchanged */
-  --color-brand-bg: #F7F4EF;
+  --color-brand-bg: #F9F6F1;
   --color-brand-card: #FDFBF7;
+  /*
+   * Tonal layers, light → dark: page (lightest) → cards → sidebar (deepest).
+   * Solid, not blurred: reads clearly and stays cheap to draw on older laptops.
+   */
+  --color-surface-card: #F0E8DE;
+  --color-surface-sidebar: #E4D7C9;
+  --color-surface-edge: rgb(164 144 124 / 0.24);
+  --color-surface-highlight: rgb(255 255 255 / 0.55);
   --color-brand-accent: #C8B6A6;
   --color-brand-accent-dark: #A4907C;
   --color-brand-text: #2C2623;
@@ -17,6 +25,12 @@
   /* Glass surfaces */
   --color-glass: rgb(253 251 247 / 0.62);
   --color-glass-edge: rgb(255 255 255 / 0.7);
+  /* True white that never changes with the theme: pills and outlines on the wine hero */
+  --color-paper: #FFFFFF;
+  /* Wine as a text/icon colour on ordinary surfaces (lighter in dark) */
+  --color-brand-wine-ink: #7E3341;
+  /* Text/icons on solid brand fills (wine buttons, chips): white in both themes */
+  --color-brand-on-primary: #FFFFFF;
   /* Tint used for shadows */
   --color-shadow-ink: #2C2623;
 
@@ -45,22 +59,78 @@
   }
 }
 
-/* Light theme: cool neutrals, white surfaces, one vivid indigo accent for actions */
-:root[data-theme="light"] {
-  --color-brand-bg: #F5F6F8;
-  --color-brand-card: #FFFFFF;
-  --color-brand-accent: #8E98AE;
-  --color-brand-accent-dark: #4F55D0;
-  --color-brand-text: #1D2130;
-  --color-brand-primary: #5B61E0;
-  --color-brand-primary-dark: #474CC9;
-  --color-brand-wine: #5B61E0;
-  --color-brand-wine-deep: #2E2F8A;
-  --color-brand-rose: #A9B0F5;
-  --color-glass: rgb(255 255 255 / 0.72);
-  --color-glass-edge: rgb(255 255 255 / 0.9);
-  --color-shadow-ink: #101828;
-  color-scheme: light;
+/*
+ * Dark theme: warm espresso surfaces built from the same brand colours.
+ * Beige accents stay; the wine is lifted a little so it still reads on espresso; glass turns dark.
+ */
+:root[data-theme="dark"] {
+  --color-brand-bg: #191614;
+  --color-brand-card: #221E1B;
+  --color-surface-card: #241F1C;
+  --color-surface-sidebar: #110E0D;
+  --color-surface-edge: rgb(255 255 255 / 0.07);
+  --color-surface-highlight: rgb(255 255 255 / 0.04);
+  --color-brand-accent: #C8B6A6;
+  --color-brand-accent-dark: #DCCAB7; /* used for icons and accent text → lighter on dark */
+  --color-brand-text: #EEE6DC;
+  --color-brand-primary: #9C4152; /* wine, lifted for dark surfaces */
+  --color-brand-primary-dark: #B04E61; /* hover gets lighter on dark */
+  --color-brand-wine: #8E3A4A;
+  --color-brand-wine-deep: #3B1820;
+  --color-brand-wine-ink: #E8A3AF;
+  --color-brand-rose: #6E4542;
+  --color-glass: rgb(34 30 27 / 0.66);
+  --color-glass-edge: rgb(255 255 255 / 0.08);
+  --color-shadow-ink: #000000;
+
+  /* Field surfaces: every `bg-white` input, panel and chip becomes a raised dark surface */
+  --color-white: #2A2522;
+
+  /*
+   * Status colours: light tints (50–300) become dark tints, dark text shades (600–900) become light,
+   * so existing classes like `bg-red-50 text-red-700` stay readable without touching the markup.
+   * 500 is kept: it is the solid fill of destructive buttons.
+   */
+  --color-red-50: #2E1D1B;
+  --color-red-100: #3B2220;
+  --color-red-200: #5A2D2A;
+  --color-red-300: #7A3A35;
+  --color-red-400: #E5726A;
+  --color-red-600: #F28B82;
+  --color-red-700: #F6A8A1;
+  --color-red-800: #F9C3BE;
+  --color-red-900: #FCDEDB;
+
+  --color-amber-50: #2D2414;
+  --color-amber-100: #3A2E16;
+  --color-amber-200: #5C4720;
+  --color-amber-600: #F0BD4F;
+  --color-amber-700: #F4CB6E;
+  --color-amber-800: #F7D88F;
+  --color-amber-900: #FAE5B6;
+
+  --color-orange-50: #2E2116;
+  --color-orange-100: #3D2A18;
+  --color-orange-200: #5E3D20;
+  --color-orange-600: #F4A462;
+  --color-orange-700: #F7B57E;
+  --color-orange-800: #F9C69C;
+
+  --color-green-50: #1C2A1E;
+  --color-green-100: #213325;
+  --color-green-200: #2F4A33;
+  --color-green-600: #7FCF8D;
+  --color-green-700: #93D9A0;
+  --color-green-800: #A9E2B4;
+  --color-green-900: #C3EBCB;
+
+  --color-sky-50: #182833;
+  --color-sky-100: #1C3140;
+  --color-sky-700: #8ACAF0;
+  --color-sky-800: #A6D7F4;
+  --color-sky-900: #C4E5F9;
+
+  color-scheme: dark;
 }
 
 @layer base {
@@ -157,17 +227,21 @@
 
 @layer components {
   .btn-primary {
-    @apply px-4 py-2 bg-brand-primary hover:bg-brand-primary-dark text-white rounded-full font-semibold transition-colors duration-200 disabled:opacity-50;
+    @apply px-4 py-2 bg-brand-primary hover:bg-brand-primary-dark text-brand-on-primary rounded-full font-semibold transition-colors duration-200 disabled:opacity-50;
   }
 
   /* Cards: hairline warm border + layered shadow; interactive cards lift slightly */
   .card {
     @apply rounded-3xl;
-    background: var(--color-glass);
-    -webkit-backdrop-filter: blur(18px) saturate(1.3);
-    backdrop-filter: blur(18px) saturate(1.3);
-    border: 1px solid var(--color-glass-edge);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), var(--shadow-soft);
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-surface-edge);
+    box-shadow: inset 0 1px 0 var(--color-surface-highlight), var(--shadow-soft);
+  }
+  /* Sidebar: the deepest tone on the page, so navigation reads as its own column */
+  .sidebar-panel {
+    background: var(--color-surface-sidebar);
+    border: 1px solid var(--color-surface-edge);
+    box-shadow: inset 0 1px 0 var(--color-surface-highlight), var(--shadow-lift);
   }
   /* Floating glass panel (sidebar, header strip) */
   .glass-panel {
@@ -189,7 +263,7 @@
     transition: box-shadow 200ms ease, transform 200ms ease, border-color 200ms ease;
   }
   :is(button, a).card:hover {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.65), var(--shadow-lift);
+    box-shadow: inset 0 1px 0 var(--color-surface-highlight), var(--shadow-lift);
     transform: translateY(-1px);
   }
 

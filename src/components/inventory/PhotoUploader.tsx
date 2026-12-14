@@ -139,7 +139,7 @@ const PhotoUploader: React.FC<PhotoUploaderProps> = ({ photos, onChange }) => {
                 />
               )}
               {index === 0 && (
-                <span className="absolute bottom-0 inset-x-0 bg-brand-accent-dark/90 text-white text-[10px] font-semibold text-center py-0.5">
+                <span className="absolute bottom-0 inset-x-0 bg-brand-accent-dark/90 text-brand-on-primary text-[10px] font-semibold text-center py-0.5">
                   Головне
                 </span>
               )}
@@ -159,7 +159,7 @@ const PhotoUploader: React.FC<PhotoUploaderProps> = ({ photos, onChange }) => {
                 type="button"
                 title="Видалити фото"
                 onClick={() => removePhoto(index)}
-                className="absolute top-1 right-1 p-1 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+                className="absolute top-1 right-1 p-1 bg-red-500 text-brand-on-primary rounded-full opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
               >
                 <X size={12} />
               </button>

@@ -1,34 +1,42 @@
 import { useSyncExternalStore } from 'react';
 
-/** Colour themes: the original warm beige and a cool, neutral light theme. */
-export type ThemeId = 'beige' | 'light';
+/** Colour themes: the original warm beige (light) and a warm espresso dark theme built from the same brand colours. */
+export type ThemeId = 'beige' | 'dark';
 
-export const THEMES: { id: ThemeId; label: string; swatch: string }[] = [
-  { id: 'beige', label: 'Бежева', swatch: '#C8B6A6' },
-  { id: 'light', label: 'Світла', swatch: '#5B61E0' },
+export const THEMES: { id: ThemeId; label: string }[] = [
+  { id: 'beige', label: 'Світла' },
+  { id: 'dark', label: 'Темна' },
 ];
 
 const STORAGE_KEY = 'crm-theme';
 
 /** Browser chrome colour (mobile address bar) for each theme — matches --color-brand-bg. */
-const META_COLOR: Record<ThemeId, string> = { beige: '#F7F4EF', light: '#F5F6F8' };
+const META_COLOR: Record<ThemeId, string> = { beige: '#F7F4EF', dark: '#191614' };
 
 const listeners = new Set<() => void>();
 
+/**
+ * Saved choice wins. 'light' was the cool white theme of an earlier version — it maps to the beige light theme.
+ * Without a saved choice the default stays beige (the look the shop is used to).
+ */
+export function parseTheme(saved: string | null): ThemeId {
+  return saved === 'dark' ? 'dark' : 'beige';
+}
+
 function readTheme(): ThemeId {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === 'beige' || saved === 'light') return saved;
+    return parseTheme(localStorage.getItem(STORAGE_KEY));
   } catch {
-    /* storage unavailable — fall back to default */
+    return 'beige'; // storage unavailable
   }
-  return 'beige';
 }
 
 let current: ThemeId = readTheme();
 
 function apply(theme: ThemeId) {
-  document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  root.style.colorScheme = theme === 'dark' ? 'dark' : 'light';
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', META_COLOR[theme]);
 }
 

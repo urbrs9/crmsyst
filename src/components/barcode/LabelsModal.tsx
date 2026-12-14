@@ -179,7 +179,7 @@ const LabelsContent: React.FC<{ product: Product; allProducts: Product[]; storeN
                   <div className="flex-1 min-w-0 flex items-center gap-2">
                     {v.barcode ? (
                       <>
-                        <div className="bg-white rounded border border-brand-accent/10 px-1">
+                        <div className="bg-[#fff] rounded border border-brand-accent/10 px-1">
                           <Barcode value={v.barcode} height={30} barWidth={1.15} fontSize={10} />
                         </div>
                         <div className="flex flex-col gap-1">

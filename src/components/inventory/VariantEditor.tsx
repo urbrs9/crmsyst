@@ -146,7 +146,7 @@ const VariantEditor: React.FC<VariantEditorProps> = ({ variants, category, onCha
                   key={size}
                   type="button"
                   onClick={() => setBulkSizes(prev => (active ? prev.filter(s => s !== size) : [...prev, size]))}
-                  className={cn('px-2.5 py-1 text-xs rounded-lg border transition-colors', active ? 'bg-brand-primary text-white border-brand-primary' : 'border-brand-accent/30 hover:bg-brand-accent/10')}
+                  className={cn('px-2.5 py-1 text-xs rounded-lg border transition-colors', active ? 'bg-brand-primary text-brand-on-primary border-brand-primary' : 'border-brand-accent/30 hover:bg-brand-accent/10')}
                 >
                   {size}
                 </button>
