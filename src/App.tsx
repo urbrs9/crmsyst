@@ -13,6 +13,7 @@ import CustomersPage from './pages/CustomersPage';
 import SettingsPage from './pages/SettingsPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
+import UpdateBanner from './components/layout/UpdateBanner';
 import type { InventoryPreset } from './lib/inventory';
 import { loadUiPrefs, saveUiPrefs, type TabId } from './lib/navigation';
 
@@ -77,8 +78,9 @@ function MainShell() {
  *   signed in              → main interface
  */
 function AppRouter() {
-  const { data } = useStore();
-  if (!data.store || !data.user) return <RegisterPage />;
+  const { data, vault } = useStore();
+  if (vault === 'loading') return <div className="min-h-screen bg-brand-bg" aria-busy="true" />;
+  if (vault === 'none' || !data.store || !data.user) return <RegisterPage />;
   if (!data.currentUser) return <LoginPage />;
   return <MainShell key={data.currentUser.id} />;
 }
@@ -87,6 +89,7 @@ export default function App() {
   return (
     <StoreProvider>
       <AppRouter />
+      <UpdateBanner />
     </StoreProvider>
   );
 }

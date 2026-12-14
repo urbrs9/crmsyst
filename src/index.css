@@ -39,7 +39,7 @@
   --color-status-powder: #DDBEA9;
 
   /* Manrope: Cyrillic, crisp tabular figures for prices and stock */
-  --font-sans: "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Manrope Variable", "Manrope", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   /* Warm, layered elevation derived from brand-text (no neutral grey) */
   --shadow-soft: 0 1px 2px color-mix(in oklab, var(--color-shadow-ink) 4%, transparent), 0 2px 8px -2px color-mix(in oklab, var(--color-shadow-ink) 6%, transparent);

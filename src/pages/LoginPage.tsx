@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Eye, EyeOff, KeyRound, Lock, LogIn, RotateCcw, Zap } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Lock, LogIn, RotateCcw, ShieldCheck, Zap } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { useGuard } from '../hooks/useGuard';
 import AuthLayout from '../components/auth/AuthLayout';
@@ -7,15 +7,13 @@ import ForgotPassword from '../components/auth/ForgotPassword';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
-import {
-  InsecureContextError, MAX_LOGIN_ATTEMPTS, hasPassword, hashPassword, needsPasswordMigration, normalizeLogin, validatePassword, verifyPassword,
-} from '../lib/auth';
+import { InsecureContextError, MAX_LOGIN_ATTEMPTS } from '../lib/auth';
 import { DEMO_LOGIN, DEMO_PASSWORD } from '../lib/demoData';
 import { cn } from '../lib/utils';
 
 /** Shown when a store is registered but nobody is signed in. */
 const LoginPage: React.FC = () => {
-  const { data, signIn, updateUser, migratePasswordHash, resetAll } = useStore();
+  const { data, signIn, resetAll } = useStore();
   const user = data.user!; // App renders this page only when a user exists
   const guard = useGuard('login');
   const [mode, setMode] = useState<'login' | 'forgot'>('login');
@@ -26,9 +24,6 @@ const LoginPage: React.FC = () => {
   const [checking, setChecking] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetConfirm, setResetConfirm] = useState('');
-  // Legacy account without any password: set one first.
-  const [newPw, setNewPw] = useState('');
-  const [newPw2, setNewPw2] = useState('');
 
   const handleLogin = async (ev: React.SyntheticEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -37,40 +32,18 @@ const LoginPage: React.FC = () => {
     setChecking(true);
     setError(null);
     try {
-      // Same generic message for a wrong login or password — doesn't reveal which one was wrong.
-      const ok = normalizeLogin(login) === user.login && (await verifyPassword(user, password));
-      if (!ok) {
-        const s = guard.fail();
-        setPassword('');
-        setError(s.lockedUntil ? 'Забагато невдалих спроб. Вхід тимчасово заблоковано.' : `Невірний логін або пароль. Залишилось спроб: ${MAX_LOGIN_ATTEMPTS - s.fails}.`);
+      // The password is checked by decrypting the database. Same message for a wrong login or password.
+      if ((await signIn(login, password)) === 'ok') {
+        guard.success();
         return;
       }
-      guard.success();
-      // Old accounts with a plain password (or a weak legacy hash) are upgraded to SHA-256 right now.
-      if (needsPasswordMigration(user)) {
-        try {
-          migratePasswordHash(await hashPassword(password, user.id));
-        } catch {
-          /* insecure context: keep the old record, the login itself is still valid */
-        }
-      }
-      signIn();
+      const s = guard.fail();
+      setPassword('');
+      setError(s.lockedUntil ? 'Забагато невдалих спроб. Вхід тимчасово заблоковано.' : `Невірний логін або пароль. Залишилось спроб: ${MAX_LOGIN_ATTEMPTS - s.fails}.`);
     } catch (err) {
-      setError(err instanceof InsecureContextError ? err.message : 'Не вдалося перевірити пароль. Спробуйте ще раз.');
+      setError(err instanceof InsecureContextError ? err.message : 'Не вдалося відкрити дані. Спробуйте ще раз.');
     } finally {
       setChecking(false);
-    }
-  };
-
-  const handleSetPassword = async (ev: React.SyntheticEvent<HTMLFormElement>) => {
-    ev.preventDefault();
-    const err = validatePassword(newPw) ?? (newPw !== newPw2 ? 'Паролі не збігаються' : null);
-    if (err) return setError(err);
-    try {
-      updateUser({ passwordHash: await hashPassword(newPw, user.id) });
-      signIn();
-    } catch (e) {
-      setError(e instanceof InsecureContextError ? e.message : 'Не вдалося зберегти пароль.');
     }
   };
 
@@ -93,7 +66,7 @@ const LoginPage: React.FC = () => {
     </button>
   );
 
-  const counts = `${data.products.length} товарів, ${data.customers.length} клієнтів, ${data.sales.length} чеків`;
+  const counts = 'усі товари, клієнти, чеки та фото';
   const closeReset = () => {
     setResetOpen(false);
     setResetConfirm('');
@@ -112,7 +85,7 @@ const LoginPage: React.FC = () => {
           <Button variant="secondary" className="flex-1" onClick={closeReset}>
             Скасувати
           </Button>
-          <Button variant="danger" className="flex-1" disabled={resetConfirm.trim() !== (data.store?.name ?? '').trim()} onClick={resetAll}>
+          <Button variant="danger" className="flex-1" disabled={resetConfirm.trim() !== (data.store?.name ?? '').trim()} onClick={() => void resetAll()}>
             Видалити й почати
           </Button>
         </div>
@@ -124,27 +97,7 @@ const LoginPage: React.FC = () => {
   if (mode === 'forgot') {
     return (
       <AuthLayout title="Відновлення пароля" subtitle={storeLine} footer={footer}>
-        <ForgotPassword user={user} storeName={data.store?.name ?? ''} onCancel={() => setMode('login')} onDone={signIn} />
-        {resetDialog}
-      </AuthLayout>
-    );
-  }
-
-  /* ---- Legacy account without a password ---- */
-  if (!hasPassword(user)) {
-    return (
-      <AuthLayout title="Задайте пароль" subtitle={storeLine} footer={footer}>
-        <p className="text-sm text-brand-text/70 mb-4">
-          Обліковий запис <b>{user.name}</b> ({user.login}) створено в старій версії без пароля. Задайте пароль, щоб захистити вхід.
-        </p>
-        <form onSubmit={handleSetPassword} className="space-y-4" noValidate>
-          <Input label="Новий пароль" type="password" autoComplete="new-password" value={newPw} onChange={e => { setNewPw(e.target.value); setError(null); }} />
-          <Input label="Повторіть пароль" type="password" autoComplete="new-password" value={newPw2} onChange={e => { setNewPw2(e.target.value); setError(null); }} />
-          {error && <p role="alert" className="text-sm text-red-600 text-center">{error}</p>}
-          <Button type="submit" className="w-full py-3">
-            <KeyRound size={16} className="mr-2" /> Зберегти й увійти
-          </Button>
-        </form>
+        <ForgotPassword onCancel={() => setMode('login')} />
         {resetDialog}
       </AuthLayout>
     );
@@ -204,8 +157,11 @@ const LoginPage: React.FC = () => {
         )}
 
         <Button type="submit" className="w-full py-3" disabled={guard.locked || checking} isLoading={checking}>
-          <LogIn size={16} className="mr-2" /> {guard.locked ? `Заблоковано · ${guard.secondsLeft} с` : 'Увійти'}
+          <LogIn size={16} className="mr-2" /> {guard.locked ? `Заблоковано · ${guard.secondsLeft} с` : checking ? 'Розшифровуємо дані…' : 'Увійти'}
         </Button>
+        <p className="flex items-center justify-center gap-1.5 text-xs text-brand-text/50">
+          <ShieldCheck size={13} /> Дані магазину зашифровані вашим паролем
+        </p>
         <div className="text-center">
           <button type="button" onClick={() => { setMode('forgot'); setError(null); }} className="text-sm text-brand-accent-dark hover:underline">
             Забули пароль?

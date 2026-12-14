@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Camera, Link2, Star, X, ZoomIn } from 'lucide-react';
 import { MAX_PHOTOS } from '../../lib/inventory';
 import { cn } from '../../lib/utils';
+import PhotoImg from '../ui/PhotoImg';
 
 interface PhotoUploaderProps {
   /** photos[0] is the main photo. */
@@ -10,9 +11,9 @@ interface PhotoUploaderProps {
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // raw upload limit before compression
-const MAX_DIMENSION = 1000; // px — keeps base64 small enough for localStorage
+const MAX_DIMENSION = 800; // px — plenty for a product card and labels, ~40–70 KB per photo
 
-/** Reads an image file and downsizes it to a JPEG data URL. */
+/** Reads an image file and downsizes it to a WebP data URL (JPEG where WebP isn't supported). */
 function fileToCompressedDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -33,7 +34,8 @@ function fileToCompressedDataUrl(file: File): Promise<string> {
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.82));
+        const webp = canvas.toDataURL('image/webp', 0.8);
+        resolve(webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.8));
       };
       img.src = src;
     };
@@ -131,7 +133,7 @@ const PhotoUploader: React.FC<PhotoUploaderProps> = ({ photos, onChange }) => {
                   Не вдалося завантажити
                 </div>
               ) : (
-                <img
+                <PhotoImg
                   src={photo}
                   alt={`Фото ${index + 1}`}
                   className="w-full h-full object-cover"
@@ -217,7 +219,7 @@ const PhotoUploader: React.FC<PhotoUploaderProps> = ({ photos, onChange }) => {
 
       {preview && (
         <div className="fixed inset-0 z-[60] bg-black/70 flex items-center justify-center p-6" onClick={() => setPreview(null)}>
-          <img src={preview} alt="Перегляд" className="max-w-full max-h-full rounded-xl shadow-2xl" />
+          <PhotoImg src={preview} alt="Перегляд" className="max-w-full max-h-full rounded-xl shadow-2xl" />
           <button type="button" className="absolute top-4 right-4 p-2 bg-white rounded-full" onClick={() => setPreview(null)}>
             <X size={18} />
           </button>

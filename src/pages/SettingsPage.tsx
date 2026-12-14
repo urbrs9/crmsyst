@@ -8,7 +8,7 @@ import Modal from '../components/ui/Modal';
 import { Saved, Section } from '../components/settings/Section';
 import SecuritySection from '../components/settings/SecuritySection';
 import BackupSection from '../components/settings/BackupSection';
-import { CURRENCIES, InsecureContextError, MAX_LOGIN_ATTEMPTS, hashPassword, normalizeLogin, validateLogin, validatePassword, verifyPassword } from '../lib/auth';
+import { CURRENCIES, InsecureContextError, MAX_LOGIN_ATTEMPTS, normalizeLogin, validateLogin, validatePassword, verifyPassword } from '../lib/auth';
 
 const num = (s: string) => Number(s.replace(',', '.'));
 
@@ -69,7 +69,7 @@ const StoreSection: React.FC = () => {
 /* ---------------- Account ---------------- */
 
 const AccountSection: React.FC = () => {
-  const { data, updateUser } = useStore();
+  const { data, updateUser, changePassword } = useStore();
   const user = data.user!;
   const [name, setName] = useState(user.name);
   const [login, setLogin] = useState(user.login);
@@ -122,7 +122,7 @@ const AccountSection: React.FC = () => {
     setPwErr(e);
     if (Object.keys(e).length) return;
     try {
-      updateUser({ passwordHash: await hashPassword(pw, user.id) });
+      await changePassword(pw); // re-encrypts the database key with the new password
     } catch (err) {
       setPwErr({ current: err instanceof InsecureContextError ? err.message : 'Не вдалося змінити пароль' });
       return;
@@ -182,7 +182,7 @@ const DataSection: React.FC = () => {
   };
 
   return (
-    <Section icon={<Database size={18} className="text-brand-accent-dark" />} title="Дані" description={`Усі дані зберігаються в цьому браузері (localStorage). Зараз: ${counts}.`}>
+    <Section icon={<Database size={18} className="text-brand-accent-dark" />} title="Дані" description={`Усі дані зберігаються на цьому комп’ютері в зашифрованому вигляді. Зараз: ${counts}.`}>
       <div className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl bg-brand-accent/5">
           <div>
