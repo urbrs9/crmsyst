@@ -8,12 +8,12 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /** Soft inner highlight + warm drop shadow: gives filled buttons a little depth without changing their colour. */
-const RAISED = 'shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_1px_2px_rgb(44_38_35/0.10),0_4px_12px_-4px_rgb(44_38_35/0.18)]';
+const RAISED = 'shadow-[inset_0_1px_0_rgb(255_255_255/0.28),0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_10%,_transparent),0_4px_12px_-4px_color-mix(in_oklab,_var(--color-shadow-ink)_18%,_transparent)]';
 
 const Button: React.FC<ButtonProps> = ({ children, variant = 'primary', size = 'md', className, isLoading, ...props }) => {
   const variants = {
-    primary: cn('bg-brand-accent text-white hover:bg-brand-accent-dark', RAISED),
-    secondary: 'bg-brand-card text-brand-text border border-brand-accent/35 hover:border-brand-accent-dark/60 hover:bg-white shadow-[0_1px_2px_rgb(44_38_35/0.05)]',
+    primary: cn('bg-brand-primary text-white hover:bg-brand-primary-dark', RAISED),
+    secondary: 'bg-[var(--color-glass)] backdrop-blur text-brand-text border border-brand-accent/35 hover:border-brand-accent-dark/60 hover:bg-white shadow-[0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_5%,_transparent)]',
     outline: 'bg-transparent border border-brand-accent/60 text-brand-accent-dark hover:bg-brand-accent/10 hover:border-brand-accent-dark',
     danger: cn('bg-red-500 text-white hover:bg-red-600', RAISED),
     ghost: 'bg-transparent text-brand-text hover:bg-brand-accent/12',
@@ -28,7 +28,7 @@ const Button: React.FC<ButtonProps> = ({ children, variant = 'primary', size = '
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center rounded-xl font-semibold tracking-[-0.005em] transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none',
+        'inline-flex items-center justify-center rounded-full font-semibold tracking-[-0.005em] transition-[background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none',
         variants[variant],
         sizes[size],
         className

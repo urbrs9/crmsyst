@@ -1,4 +1,4 @@
-import { BarChart3, LayoutDashboard, LineChart, Package, Settings, Users, type LucideIcon } from 'lucide-react';
+import { ChartPie, ChartSpline, House, Settings2, UsersRound, Warehouse, type LucideIcon } from 'lucide-react';
 
 /** Every tab has a working page in App.tsx. */
 export type TabId = 'dashboard' | 'forecasts' | 'inventory' | 'customers' | 'settings';
@@ -8,6 +8,8 @@ export interface NavLeaf {
   id: TabId;
   label: string;
   icon: LucideIcon;
+  /** Sidebar section this top-level entry starts (shown as a small label above it). */
+  section?: string;
 }
 
 export interface NavGroup {
@@ -15,6 +17,7 @@ export interface NavGroup {
   id: string;
   label: string;
   icon: LucideIcon;
+  section?: string;
   /** Add new sub-pages here; they appear in the sidebar automatically. */
   children: NavLeaf[];
 }
@@ -26,15 +29,16 @@ export const NAV: NavEntry[] = [
     kind: 'group',
     id: 'analytics',
     label: 'Аналітика',
-    icon: BarChart3,
+    icon: ChartPie,
+    section: 'Головне',
     children: [
-      { kind: 'item', id: 'dashboard', label: 'Огляд / Дашборд', icon: LayoutDashboard },
-      { kind: 'item', id: 'forecasts', label: 'Прогнози', icon: LineChart },
+      { kind: 'item', id: 'dashboard', label: 'Огляд / Дашборд', icon: House },
+      { kind: 'item', id: 'forecasts', label: 'Прогнози', icon: ChartSpline },
     ],
   },
-  { kind: 'item', id: 'inventory', label: 'Склад та Ціни', icon: Package },
-  { kind: 'item', id: 'customers', label: 'Клієнти', icon: Users },
-  { kind: 'item', id: 'settings', label: 'Налаштування', icon: Settings },
+  { kind: 'item', id: 'inventory', label: 'Склад та Ціни', icon: Warehouse, section: 'Магазин' },
+  { kind: 'item', id: 'customers', label: 'Клієнти', icon: UsersRound },
+  { kind: 'item', id: 'settings', label: 'Налаштування', icon: Settings2, section: 'Система' },
 ];
 
 export const ALL_TABS: TabId[] = NAV.flatMap(e => (e.kind === 'group' ? e.children.map(c => c.id) : [e.id]));

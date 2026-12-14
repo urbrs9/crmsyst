@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, Boxes, Database, Info, Percent, TrendingUp, Trophy, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowUpRight, Boxes, Database, Info, Percent, TrendingUp, Trophy, Wallet } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Card, Delta, Empty, Kpi, Segmented, ShareBar } from '../components/dashboard/widgets';
 import Button from '../components/ui/Button';
@@ -8,7 +8,7 @@ import { cn, formatCurrency } from '../lib/utils';
 import { LOW_MARGIN_THRESHOLD, type InventoryPreset } from '../lib/inventory';
 import type { TabId } from '../lib/navigation';
 import {
-  PERIOD_LABEL, RISK_LABEL, deadStockRange, deltaPercent, eventsIn, periodRange, previousRange, productBreakdown, stockSignals,
+  PERIOD_LABEL, RISK_LABEL, dailySeries, deadStockRange, deltaPercent, eventsIn, periodRange, previousRange, productBreakdown, stockSignals,
   stockValue, summarize, type PeriodKey,
 } from '../lib/analytics';
 
@@ -28,6 +28,24 @@ const isoLocalDate = (ts: number) => {
 
 /** "Олена Коваль" → "Олена"; empty → "власнику" (vocative fallback). */
 const firstName = (name: string | undefined) => name?.trim().split(/\s+/)[0] || 'власнику';
+
+/** Progress ring for average margin (0–60% fills the ring; clamped). */
+const MarginRing: React.FC<{ value: number | null }> = ({ value }) => {
+  const R = 46, C = 2 * Math.PI * R;
+  const share = value === null ? 0 : Math.min(1, Math.max(0, value / 60));
+  return (
+    <div className="relative size-32 shrink-0">
+      <svg viewBox="0 0 120 120" className="size-full -rotate-90" aria-hidden>
+        <circle cx="60" cy="60" r={R} fill="none" stroke="rgb(255 255 255 / 0.16)" strokeWidth="10" />
+        <circle cx="60" cy="60" r={R} fill="none" stroke="white" strokeWidth="10" strokeLinecap="round" strokeDasharray={`${share * C} ${C}`} className="transition-[stroke-dasharray] duration-700" />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-2xl font-extrabold tabular-nums tracking-[-0.03em]">{value === null ? '—' : `${value.toFixed(0)}%`}</span>
+        <span className="text-[11px] text-white/65">маржа</span>
+      </div>
+    </div>
+  );
+};
 
 /** Overview: a calm snapshot of the business right now. Forecasts and detailed analysis live on the Forecasts page. */
 const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
@@ -52,25 +70,75 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const hasRevenue = summary.revenue > 0;
   const topMax = Math.max(1, ...top.map(r => r.revenue));
   const outOfStock = risks.filter(r => r.variant.quantity === 0).length;
+  // Daily trend for the KPI sparklines (not meaningful for a single day)
+  const series = useMemo(() => (period === 'today' ? [] : dailySeries(periodEvents, range)), [period, periodEvents, range]);
+  const revenueDelta = prev ? deltaPercent(summary.revenue, prev.revenue) : null;
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      {/* Greeting */}
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-[-0.03em] text-brand-text truncate">Привіт, {firstName(data.currentUser?.name)}!</h1>
-          <p className="mt-1 text-sm text-brand-text/55">
-            <time dateTime={isoLocalDate(now)}>{capitalize(longDate.format(now))}</time>
-            {data.store?.name && <span className="text-brand-text/40"> · {data.store.name}</span>}
-          </p>
+      {/* Hero: greeting + the period at a glance, on the one wine surface of the page */}
+      <section className="wine-surface relative overflow-hidden rounded-[2rem] p-6 sm:p-8">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-8">
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-white/70">
+                <time dateTime={isoLocalDate(now)}>{capitalize(longDate.format(now))}</time>
+                {data.store?.name && <span className="text-white/50"> · {data.store.name}</span>}
+              </p>
+              <Segmented<PeriodKey>
+                onDark
+                label="Період"
+                value={period}
+                onChange={setPeriod}
+                options={(Object.keys(PERIOD_LABEL) as PeriodKey[]).map(k => ({ value: k, label: PERIOD_LABEL[k] }))}
+              />
+            </div>
+            <h1 className="mt-5 text-3xl sm:text-[2.6rem] leading-[1.05] font-extrabold tracking-[-0.035em] !text-white truncate">
+              Привіт, {firstName(data.currentUser?.name)}!
+            </h1>
+            <p className="mt-3 max-w-xl text-[0.95rem] leading-relaxed text-white/80">
+              {hasRevenue ? (
+                <>
+                  Виручка за {PERIOD_LABEL[period].toLowerCase()}: <b className="text-white font-bold">{formatCurrency(summary.revenue)}</b>
+                  {revenueDelta !== null && Number.isFinite(revenueDelta) && (
+                    <>, на {Math.abs(revenueDelta).toFixed(1)}% {revenueDelta >= 0 ? 'більше' : 'менше'}, ніж {vs}</>
+                  )}
+                  . {risks.length > 0 ? `${risks.length} позицій на складі потребують уваги.` : 'Запасів усього вистачає.'}
+                </>
+              ) : (
+                'За цей період продажів ще немає. Коли з’являться чеки, тут буде короткий підсумок.'
+              )}
+            </p>
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <button
+                type="button"
+                onClick={() => onNavigate('inventory')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white text-brand-wine text-sm font-semibold shadow-sm hover:bg-white/90 transition-colors"
+              >
+                Відкрити склад <ArrowUpRight size={15} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('forecasts')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-white/35 text-white text-sm font-semibold hover:bg-white/10 transition-colors"
+              >
+                Прогнози
+              </button>
+            </div>
+          </div>
+
+          {/* Margin ring */}
+          <div className="flex lg:flex-col items-center gap-5 lg:gap-3 shrink-0">
+            <MarginRing value={hasRevenue ? summary.marginPercent : null} />
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm lg:text-center">
+              <dt className="text-white/60">Чеків</dt>
+              <dt className="text-white/60">Прибуток</dt>
+              <dd className="font-bold tabular-nums">{summary.orders}</dd>
+              <dd className="font-bold tabular-nums">{formatCurrency(summary.profit)}</dd>
+            </dl>
+          </div>
         </div>
-        <Segmented<PeriodKey>
-          label="Період"
-          value={period}
-          onChange={setPeriod}
-          options={(Object.keys(PERIOD_LABEL) as PeriodKey[]).map(k => ({ value: k, label: PERIOD_LABEL[k] }))}
-        />
-      </div>
+      </section>
 
       {sales.length === 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-xl border border-amber-200 bg-amber-50 text-sm text-amber-900">
@@ -90,25 +158,25 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
       {/* Key KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-        <Kpi icon={<Wallet size={15} />} label="Виручка" value={formatCurrency(summary.revenue)} tone={summary.revenue < 0 ? 'text-red-600' : undefined} title="Після знижок, мінус повернення">
+        <Kpi icon={<Wallet size={16} />} spark={series.map(p => p.revenue)} label="Виручка" value={formatCurrency(summary.revenue)} tone={summary.revenue < 0 ? 'text-red-600' : undefined} title="Після знижок, мінус повернення">
           {prev ? <Delta value={deltaPercent(summary.revenue, prev.revenue)} vs={vs} /> : <span>{summary.orders} чеків</span>}
         </Kpi>
-        <Kpi icon={<TrendingUp size={15} />} label="Валовий прибуток" value={formatCurrency(summary.profit)} tone={summary.profit < 0 ? 'text-red-600' : undefined} title="Виручка мінус собівартість проданого">
+        <Kpi icon={<TrendingUp size={16} />} spark={series.map(p => p.profit)} label="Валовий прибуток" value={formatCurrency(summary.profit)} tone={summary.profit < 0 ? 'text-red-600' : undefined} title="Виручка мінус собівартість проданого">
           {prev && <Delta value={deltaPercent(summary.profit, prev.profit)} vs={vs} />}
         </Kpi>
         <Kpi
-          icon={<Percent size={15} />}
+          icon={<Percent size={16} />}
           label="Середня маржа"
           value={hasRevenue ? fmtPct(summary.marginPercent) : '—'}
           tone={!hasRevenue ? undefined : summary.marginPercent < 0 ? 'text-red-600' : summary.marginPercent < LOW_MARGIN_THRESHOLD ? 'text-orange-600' : 'text-green-700'}
         >
           {prev && <Delta value={hasRevenue && prev.revenue > 0 ? summary.marginPercent - prev.marginPercent : null} suffix=" п.п." vs={vs} />}
         </Kpi>
-        <Kpi icon={<Boxes size={15} />} label="Залишки на складі" value={formatCurrency(stock.cost)} onClick={() => onNavigate('inventory')} title="У закупівельних цінах">
+        <Kpi icon={<Boxes size={16} />} label="Залишки на складі" value={formatCurrency(stock.cost)} onClick={() => onNavigate('inventory')} title="У закупівельних цінах">
           <span>{stock.units} шт. · у роздрібі {formatCurrency(stock.retail)}</span>
         </Kpi>
         <Kpi
-          icon={<AlertTriangle size={15} />}
+          icon={<AlertTriangle size={16} />}
           label="Критичні залишки"
           value={String(risks.length)}
           tone={risks.length ? 'text-orange-600' : 'text-green-700'}
@@ -121,7 +189,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
       {/* Compact lists */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card title="Топ-5 товарів" subtitle={`За виручкою · ${PERIOD_LABEL[period].toLowerCase()}`} icon={<Trophy size={18} className="text-brand-accent-dark" />}>
+        <Card title="Топ-5 товарів" subtitle={`За виручкою · ${PERIOD_LABEL[period].toLowerCase()}`} icon={<Trophy size={18} className="text-brand-wine" />}>
           {top.length === 0 ? (
             <Empty>Немає продажів за цей період</Empty>
           ) : (
@@ -150,7 +218,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
           subtitle="Розміри та кольори, які закінчились або от-от закінчаться"
           icon={<AlertTriangle size={18} className="text-orange-500" />}
           actions={
-            <button type="button" onClick={() => onNavigate('forecasts')} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-accent-dark hover:underline">
+            <button type="button" onClick={() => onNavigate('forecasts')} className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/60 border border-white text-xs font-semibold text-brand-wine hover:bg-white transition-colors">
               Прогнози <ArrowRight size={12} />
             </button>
           }

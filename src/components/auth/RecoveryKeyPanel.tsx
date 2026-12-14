@@ -67,7 +67,7 @@ const RecoveryKeyPanel: React.FC<RecoveryKeyPanelProps> = ({ recoveryKey, storeN
       </div>
 
       <label className="flex items-start gap-3 p-3 rounded-xl bg-brand-accent/5 text-sm cursor-pointer">
-        <input type="checkbox" className="mt-0.5 size-4 accent-[#A4907C]" checked={saved} onChange={e => setSaved(e.target.checked)} />
+        <input type="checkbox" className="mt-0.5 size-4 accent-brand-primary-dark" checked={saved} onChange={e => setSaved(e.target.checked)} />
         <span>
           <b>Я зберіг ключ відновлення</b> у надійному місці (окремо від цього комп’ютера)
         </span>

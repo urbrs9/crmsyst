@@ -35,7 +35,7 @@ const Toggle: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label
 
 const SubCheck: React.FC<{ checked: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }> = ({ checked, onChange, label, disabled }) => (
   <label className={cn('flex items-center gap-2 text-xs', disabled ? 'opacity-50' : 'cursor-pointer')}>
-    <input type="checkbox" className="size-3.5 accent-[#A4907C]" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
+    <input type="checkbox" className="size-3.5 accent-brand-primary-dark" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
     {label}
   </label>
 );
@@ -97,7 +97,7 @@ const LabelDesigner: React.FC<LabelDesignerProps> = ({ design: d, onChange, stor
               role="radio"
               aria-checked={d.priceMode === mode}
               onClick={() => set('priceMode', mode)}
-              className={cn('px-2.5 py-1 text-xs rounded-lg border', d.priceMode === mode ? 'bg-brand-accent text-white border-brand-accent' : 'border-brand-accent/30 hover:bg-brand-accent/10')}
+              className={cn('px-2.5 py-1 text-xs rounded-lg border', d.priceMode === mode ? 'bg-brand-primary text-white border-brand-primary' : 'border-brand-accent/30 hover:bg-brand-accent/10')}
             >
               {label}
             </button>

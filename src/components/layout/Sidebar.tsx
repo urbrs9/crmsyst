@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, LogOut } from 'lucide-react';
+import { ChevronDown, ChevronRight, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useStore } from '../../context/StoreContext';
 import { initials } from '../../lib/auth';
@@ -10,10 +10,12 @@ interface SidebarProps {
   setActiveTab: (tab: TabId) => void;
 }
 
-const itemBase = 'flex items-center w-full rounded-xl transition-colors duration-150 text-left';
-/** Active item: brand accent with a soft inner highlight and warm glow — the one raised element in the sidebar. */
-const NAV_ACTIVE = 'bg-brand-accent text-white font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_4px_12px_-4px_rgb(164_144_124/0.7)]';
-const NAV_IDLE = 'text-brand-text/85 hover:text-brand-text hover:bg-brand-accent/12';
+const itemBase = 'flex items-center w-full rounded-2xl transition-[background-color,color,box-shadow] duration-150 text-left';
+/** Active item: a white pill floating on the glass, icon in wine — as in the reference. */
+const NAV_ACTIVE = 'bg-white/95 text-brand-text font-semibold shadow-[0_1px_2px_color-mix(in_oklab,_var(--color-shadow-ink)_8%,_transparent),0_6px_16px_-8px_color-mix(in_oklab,_var(--color-shadow-ink)_30%,_transparent)]';
+const NAV_IDLE = 'text-brand-text/75 hover:text-brand-text hover:bg-white/45';
+const ICON_ACTIVE = 'text-brand-wine';
+const ICON_IDLE = 'text-brand-accent-dark';
 
 /** Flyout sub-menu for a group while the sidebar is collapsed (fixed-positioned, so the nav's overflow can't clip it). */
 const Flyout: React.FC<{
@@ -47,10 +49,10 @@ const Flyout: React.FC<{
       ref={ref}
       role="menu"
       aria-label={group.label}
-      className="fixed z-50 w-56 rounded-xl border border-brand-accent/20 bg-brand-card shadow-xl p-1.5"
+      className="fixed z-50 w-56 rounded-2xl glass-panel p-1.5"
       style={{ top, left }}
     >
-      <div className="px-3 pt-1.5 pb-2 text-[11px] font-semibold uppercase tracking-wide text-brand-text/50">{group.label}</div>
+      <div className="px-3 pt-1.5 pb-2 text-xs font-semibold text-brand-text/50">{group.label}</div>
       {group.children.map(c => (
         <button
           key={c.id}
@@ -58,9 +60,9 @@ const Flyout: React.FC<{
           role="menuitem"
           aria-current={activeTab === c.id ? 'page' : undefined}
           onClick={() => onPick(c.id)}
-          className={cn(itemBase, 'gap-3 px-3 py-2.5 text-sm', activeTab === c.id ? 'bg-brand-accent text-white' : 'text-brand-text hover:bg-brand-accent/10')}
+          className={cn(itemBase, 'gap-3 px-3 py-2.5 text-sm', activeTab === c.id ? NAV_ACTIVE : 'text-brand-text hover:bg-brand-accent/10')}
         >
-          <c.icon size={18} className={cn('shrink-0', activeTab === c.id ? 'text-white' : 'text-brand-accent-dark')} />
+          <c.icon size={18} className={cn('shrink-0', activeTab === c.id ? ICON_ACTIVE : ICON_IDLE)} />
           <span className="truncate">{c.label}</span>
         </button>
       ))}
@@ -114,11 +116,11 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
         onClick={() => pick(item.id)}
         className={cn(
           itemBase,
-          isCollapsed ? 'justify-center p-3' : nested ? 'gap-3 py-2 pl-3 pr-3 text-sm' : 'gap-3 p-3',
+          isCollapsed ? 'justify-center p-3' : nested ? 'gap-3 py-2 pl-3 pr-3 text-sm' : 'gap-3 px-3 py-2.5',
           active ? NAV_ACTIVE : NAV_IDLE
         )}
       >
-        <item.icon size={nested ? 18 : 22} className={cn('shrink-0', active ? 'text-white' : 'text-brand-accent-dark')} />
+        <item.icon size={nested ? 17 : 20} strokeWidth={active ? 2.2 : 1.8} className={cn('shrink-0', active ? ICON_ACTIVE : ICON_IDLE)} />
         {!isCollapsed && <span className={cn('truncate', !nested && 'font-medium text-sm')}>{item.label}</span>}
       </button>
     );
@@ -143,8 +145,8 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
             containsActive ? NAV_ACTIVE : NAV_IDLE
           )}
         >
-          <group.icon size={22} className={cn('shrink-0', containsActive ? 'text-white' : 'text-brand-accent-dark')} />
-          <ChevronRight size={10} className={cn('absolute right-1.5 bottom-1.5', containsActive ? 'text-white/80' : 'text-brand-text/40')} />
+          <group.icon size={20} strokeWidth={1.8} className={cn('shrink-0', containsActive ? ICON_ACTIVE : ICON_IDLE)} />
+          <ChevronRight size={10} className="absolute right-1.5 bottom-1.5 text-brand-text/40" />
         </button>
       );
     }
@@ -157,17 +159,17 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
           onClick={() => toggleGroup(group.id)}
           className={cn(
             itemBase,
-            'gap-3 p-3',
+            'gap-3 px-3 py-2.5',
             // When folded, the header shows where the user is.
-            containsActive && !open ? 'bg-brand-accent/18 text-brand-text font-semibold' : NAV_IDLE
+            containsActive && !open ? NAV_ACTIVE : NAV_IDLE
           )}
         >
-          <group.icon size={22} className="shrink-0 text-brand-accent-dark" />
+          <group.icon size={20} strokeWidth={1.8} className={cn('shrink-0', containsActive && !open ? ICON_ACTIVE : ICON_IDLE)} />
           <span className="flex-1 truncate font-medium text-sm">{group.label}</span>
           <ChevronDown size={16} className={cn('shrink-0 text-brand-text/50 transition-transform', open ? 'rotate-0' : '-rotate-90')} />
         </button>
         {open && (
-          <div id={`nav-group-${group.id}`} className="mt-1.5 ml-5 pl-2.5 border-l-2 border-brand-accent/25 space-y-1">
+          <div id={`nav-group-${group.id}`} className="mt-1 ml-[1.35rem] pl-2.5 border-l border-brand-accent/30 space-y-1">
             {group.children.map(c => renderLeaf(c, true))}
           </div>
         )}
@@ -178,34 +180,47 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
   return (
     <aside
       className={cn(
-        'flex flex-col shrink-0 bg-brand-card/95 backdrop-blur border-r border-brand-accent/25 shadow-[1px_0_0_rgb(255_255_255/0.7),4px_0_24px_-12px_rgb(44_38_35/0.12)] transition-[width] duration-300 h-screen sticky top-0 z-30',
+        'glass-panel flex flex-col shrink-0 m-2 sm:m-3 mr-0 sm:mr-0 rounded-[1.75rem] transition-[width] duration-300 h-[calc(100vh-1rem)] sm:h-[calc(100vh-1.5rem)] sticky top-2 sm:top-3 z-30',
         isCollapsed ? 'w-20' : 'w-64'
       )}
     >
-      <div className={cn('px-4 py-5 border-b border-brand-accent/15 flex items-center', isCollapsed ? 'justify-center' : 'justify-between gap-2')}>
+      <div className={cn('px-3 pt-4 pb-3 flex items-center', isCollapsed ? 'flex-col gap-3' : 'gap-3')}>
+        <div className="wine-surface size-10 rounded-2xl flex items-center justify-center font-extrabold text-base shrink-0" aria-hidden>
+          {(data.store?.name || 'C').trim().charAt(0).toUpperCase()}
+        </div>
         {!isCollapsed && (
-          <div className="flex flex-col min-w-0">
-            <span className="font-extrabold text-lg tracking-[-0.025em] text-brand-accent-dark truncate">{data.store?.name || 'CRM POS'}</span>
-            <span className="text-xs text-brand-text/60 truncate">{data.store?.city}</span>
+          <div className="flex flex-col min-w-0 flex-1">
+            <span className="font-bold text-[0.95rem] leading-tight tracking-[-0.02em] text-brand-text truncate">{data.store?.name || 'CRM POS'}</span>
+            <span className="text-xs text-brand-text/55 truncate">{data.store?.city || 'Мій магазин'}</span>
           </div>
         )}
         <button
           type="button"
           onClick={toggleCollapsed}
           aria-label={isCollapsed ? 'Розгорнути меню' : 'Згорнути меню'}
-          className="p-1.5 rounded-xl border border-transparent hover:border-brand-accent/30 hover:bg-white text-brand-accent-dark shrink-0 transition-colors"
+          className="p-1.5 rounded-xl hover:bg-white/60 text-brand-text/50 hover:text-brand-text shrink-0 transition-colors"
         >
-          {isCollapsed ? <ChevronRight size={20} /> : <ChevronLeft size={20} />}
+          {isCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
         </button>
       </div>
 
-      <nav className="flex-1 overflow-y-auto overflow-x-hidden py-4 px-3 space-y-1.5" aria-label="Головне меню">
-        {NAV.map(entry => (entry.kind === 'group' ? renderGroup(entry) : renderLeaf(entry)))}
+      <nav className="flex-1 overflow-y-auto overflow-x-hidden pb-4 px-3 space-y-1" aria-label="Головне меню">
+        {NAV.map(entry => (
+          <React.Fragment key={entry.id}>
+            {entry.section &&
+              (isCollapsed ? (
+                <div className="mx-auto my-3 h-px w-8 bg-brand-accent/30" aria-hidden />
+              ) : (
+                <div className="px-3 pt-4 pb-1.5 text-[11px] font-semibold text-brand-text/40">{entry.section}</div>
+              ))}
+            {entry.kind === 'group' ? renderGroup(entry) : renderLeaf(entry)}
+          </React.Fragment>
+        ))}
       </nav>
 
-      <div className="p-3 border-t border-brand-accent/15">
-        <div className={cn('flex items-center p-2.5 rounded-xl bg-white/70 border border-brand-accent/20 mb-2', isCollapsed ? 'justify-center' : 'gap-3')}>
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-accent to-brand-accent-dark text-white flex items-center justify-center font-bold text-xs shrink-0 ring-2 ring-white" title={isCollapsed ? data.currentUser?.name : undefined}>
+      <div className="p-3">
+        <div className={cn('flex items-center p-2.5 rounded-2xl bg-white/55 border border-white/70 mb-1.5', isCollapsed ? 'justify-center' : 'gap-3')}>
+          <div className="w-9 h-9 rounded-full wine-surface flex items-center justify-center font-bold text-xs shrink-0 ring-2 ring-white" title={isCollapsed ? data.currentUser?.name : undefined}>
             {initials(data.currentUser?.name ?? '')}
           </div>
           {!isCollapsed && (
@@ -219,9 +234,9 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
           type="button"
           title="Вийти (дані магазину збережуться)"
           onClick={logout}
-          className={cn('flex items-center w-full px-2.5 py-2 text-brand-text/75 hover:bg-red-50 hover:text-red-600 rounded-xl transition-colors', isCollapsed ? 'justify-center' : 'gap-3')}
+          className={cn('flex items-center w-full px-3 py-2 text-brand-text/70 hover:bg-red-50/80 hover:text-red-600 rounded-2xl transition-colors', isCollapsed ? 'justify-center' : 'gap-3')}
         >
-          <LogOut size={20} />
+          <LogOut size={18} />
           {!isCollapsed && <span className="text-sm font-medium">Вийти</span>}
         </button>
       </div>
