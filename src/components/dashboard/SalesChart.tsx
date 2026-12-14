@@ -32,14 +32,14 @@ const PALETTES = {
     axis: 'rgba(44,38,35,0.55)',
     surface: '#FDFBF7',
   },
-  light: {
-    revenue: '#5B61E0',
-    forecast: '#B9BDF3',
-    forecastFill: 'rgba(91,97,224,0.18)',
-    profit: '#1D2130',
-    grid: 'rgba(16,24,40,0.07)',
-    axis: 'rgba(29,33,48,0.55)',
-    surface: '#FFFFFF',
+  dark: {
+    revenue: '#C8B6A6', // brand accent: the latte bar reads well on espresso
+    forecast: '#8C7B6C',
+    forecastFill: 'rgba(200,182,166,0.18)',
+    profit: '#EEE6DC', // brand-text in dark
+    grid: 'rgba(238,230,220,0.08)',
+    axis: 'rgba(238,230,220,0.55)',
+    surface: '#221E1B', // brand-card in dark
   },
 } as const;
 

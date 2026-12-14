@@ -14,7 +14,7 @@ export const Segmented = <T extends string | number>({ value, options, onChange,
         aria-pressed={o.value === value}
         className={cn(
           'px-3 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] whitespace-nowrap',
-          o.value === value ? 'bg-brand-primary text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_2px_6px_-2px_color-mix(in_oklab,_var(--color-brand-primary-dark)_70%,_transparent)]' : 'text-brand-text/65 hover:text-brand-text hover:bg-brand-accent/12'
+          o.value === value ? 'bg-brand-primary text-brand-on-primary shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_2px_6px_-2px_color-mix(in_oklab,_var(--color-brand-primary-dark)_70%,_transparent)]' : 'text-brand-text/65 hover:text-brand-text hover:bg-brand-accent/12'
         )}
       >
         {o.label}

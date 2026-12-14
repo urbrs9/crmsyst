@@ -1,5 +1,5 @@
 import React from 'react';
-import { DatabaseBackup, Lock, Timer } from 'lucide-react';
+import { DatabaseBackup, Lock, Moon, Sun, Timer } from 'lucide-react';
 import { useSecurityPrefs } from '../../hooks/useSecurityPrefs';
 import { AUTO_LOCK_LABEL, BACKUP_WARN_DAYS, backupStatus } from '../../lib/security';
 import { tabTitle, type TabId } from '../../lib/navigation';
@@ -51,10 +51,10 @@ const Header: React.FC<HeaderProps> = ({ activeTab, onLock, onNavigate }) => {
                 title={`Тема: ${t.label}`}
                 className={cn(
                   'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[0.6rem] text-xs font-semibold transition-colors',
-                  theme === t.id ? 'bg-brand-primary text-white shadow-sm' : 'text-brand-text/60 hover:text-brand-text hover:bg-brand-accent/10'
+                  theme === t.id ? 'bg-brand-primary text-brand-on-primary shadow-sm' : 'text-brand-text/60 hover:text-brand-text hover:bg-brand-accent/10'
                 )}
               >
-                <span className="size-2.5 rounded-full ring-1 ring-white/70" style={{ background: theme === t.id ? "#fff" : t.swatch }} />
+                {t.id === 'dark' ? <Moon size={14} aria-hidden /> : <Sun size={14} aria-hidden />}
                 <span className="hidden sm:inline">{t.label}</span>
               </button>
             ))}

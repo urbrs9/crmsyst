@@ -12,7 +12,7 @@ interface SidebarProps {
 
 const itemBase = 'flex items-center w-full rounded-xl transition-colors duration-150 text-left';
 /** Active item: brand accent with a soft inner highlight and warm glow — the one raised element in the sidebar. */
-const NAV_ACTIVE = 'bg-brand-primary text-white font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_4px_12px_-4px_color-mix(in_oklab,_var(--color-brand-primary-dark)_70%,_transparent)]';
+const NAV_ACTIVE = 'bg-brand-primary text-brand-on-primary font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.3),0_4px_12px_-4px_color-mix(in_oklab,_var(--color-brand-primary-dark)_70%,_transparent)]';
 const NAV_IDLE = 'text-brand-text/85 hover:text-brand-text hover:bg-brand-accent/12';
 
 /** Flyout sub-menu for a group while the sidebar is collapsed (fixed-positioned, so the nav's overflow can't clip it). */
@@ -58,9 +58,9 @@ const Flyout: React.FC<{
           role="menuitem"
           aria-current={activeTab === c.id ? 'page' : undefined}
           onClick={() => onPick(c.id)}
-          className={cn(itemBase, 'gap-3 px-3 py-2.5 text-sm', activeTab === c.id ? 'bg-brand-primary text-white' : 'text-brand-text hover:bg-brand-accent/10')}
+          className={cn(itemBase, 'gap-3 px-3 py-2.5 text-sm', activeTab === c.id ? 'bg-brand-primary text-brand-on-primary' : 'text-brand-text hover:bg-brand-accent/10')}
         >
-          <c.icon size={18} className={cn('shrink-0', activeTab === c.id ? 'text-white' : 'text-brand-accent-dark')} />
+          <c.icon size={18} className={cn('shrink-0', activeTab === c.id ? 'text-brand-on-primary' : 'text-brand-accent-dark')} />
           <span className="truncate">{c.label}</span>
         </button>
       ))}
@@ -118,7 +118,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
           active ? NAV_ACTIVE : NAV_IDLE
         )}
       >
-        <item.icon size={nested ? 18 : 22} className={cn('shrink-0', active ? 'text-white' : 'text-brand-accent-dark')} />
+        <item.icon size={nested ? 18 : 22} className={cn('shrink-0', active ? 'text-brand-on-primary' : 'text-brand-accent-dark')} />
         {!isCollapsed && <span className={cn('truncate', !nested && 'font-medium text-sm')}>{item.label}</span>}
       </button>
     );
@@ -143,8 +143,8 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
             containsActive ? NAV_ACTIVE : NAV_IDLE
           )}
         >
-          <group.icon size={22} className={cn('shrink-0', containsActive ? 'text-white' : 'text-brand-accent-dark')} />
-          <ChevronRight size={10} className={cn('absolute right-1.5 bottom-1.5', containsActive ? 'text-white/80' : 'text-brand-text/40')} />
+          <group.icon size={22} className={cn('shrink-0', containsActive ? 'text-brand-on-primary' : 'text-brand-accent-dark')} />
+          <ChevronRight size={10} className={cn('absolute right-1.5 bottom-1.5', containsActive ? 'text-brand-on-primary/80' : 'text-brand-text/40')} />
         </button>
       );
     }
@@ -205,7 +205,7 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
 
       <div className="p-3 border-t border-brand-accent/15">
         <div className={cn('flex items-center p-2.5 rounded-xl bg-white/70 border border-brand-accent/20 mb-2', isCollapsed ? 'justify-center' : 'gap-3')}>
-          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-primary to-brand-primary-dark text-white flex items-center justify-center font-bold text-xs shrink-0 ring-2 ring-white" title={isCollapsed ? data.currentUser?.name : undefined}>
+          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-brand-primary to-brand-primary-dark text-brand-on-primary flex items-center justify-center font-bold text-xs shrink-0 ring-2 ring-white" title={isCollapsed ? data.currentUser?.name : undefined}>
             {initials(data.currentUser?.name ?? '')}
           </div>
           {!isCollapsed && (
