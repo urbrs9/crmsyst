@@ -1,0 +1,2 @@
+/* Apply the saved theme before first paint (no beige flash in dark mode). Old value 'light' → beige. */
+try { var t = localStorage.getItem('crm-theme') === 'dark' ? 'dark' : 'beige'; var r = document.documentElement; r.dataset.theme = t; r.style.colorScheme = t === 'dark' ? 'dark' : 'light'; if (t === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#191614'); } catch (e) {}

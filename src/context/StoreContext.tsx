@@ -1,8 +1,13 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import type { AppData, Customer, PaymentType, Product, Sale, StoreProfile, UserAccount } from '../types/store';
-import { createDemoCatalog, createDemoWorkspace, generateDemoSales } from '../lib/demoData';
-import { STORAGE_KEY, createEmptyData, loadData } from '../lib/persistence';
-import { toSessionUser } from '../lib/auth';
+import { DEMO_PASSWORD, createDemoCatalog, createDemoWorkspace, generateDemoSales } from '../lib/demoData';
+import { STORAGE_KEY, createEmptyData, parseStoredData } from '../lib/persistence';
+import { hashPassword, hashRecoveryKey, normalizeLogin, toSessionUser, verifyPassword } from '../lib/auth';
+import {
+  createVault, deleteVault, flushVault, lockedView, readVault, saveVault, setVaultPassword, setVaultRecoveryKey, unlockWithPassword,
+  unlockWithRecoveryKey, type VaultFile, type VaultSession,
+} from '../lib/vault';
+import { externalizePhotos, prunePhotos, setPhotoKey } from '../lib/photos';
 import { setDefaultCurrency } from '../lib/utils';
 import { setSessionLocked } from '../lib/security';
 import { applyRefund, applySale, type NewSaleLine, type RefundLine } from '../lib/sales';
@@ -15,32 +20,50 @@ export interface RegisterStoreInput {
   user: UserAccount;
   /** Pre-fill the new store with demo products, customers and sales. */
   withDemoData: boolean;
+  /** Plain password and recovery key: used only to encrypt the database, never stored. */
+  password: string;
+  recoveryKey: string;
 }
+
+/**
+ * loading — reading the database file
+ * none    — nothing registered yet → registration
+ * locked  — encrypted database on disk, nobody signed in → login
+ * legacy  — unencrypted data from an older version → login converts it into an encrypted database
+ * open    — signed in; every change is encrypted and saved automatically
+ */
+export type VaultState = 'loading' | 'none' | 'locked' | 'legacy' | 'open';
 
 interface StoreContextType {
   data: AppData;
+  vault: VaultState;
+  /** The encrypted database has a recovery key (forgot-password is possible). */
+  canRecover: boolean;
   /* ---- auth / onboarding ---- */
-  /** Creates the store and owner account (replacing anything stored), and signs the owner in. */
-  registerStore: (input: RegisterStoreInput) => void;
+  /** Creates the store, owner account and encrypted database, and signs the owner in. */
+  registerStore: (input: RegisterStoreInput) => Promise<void>;
   /** Opens a ready demo workspace (demo store + demo user signed in). */
   openDemoWorkspace: () => Promise<void>;
+  /** Checks login + password by decrypting the database. 'bad' = wrong login or password. */
+  signIn: (login: string, password: string) => Promise<'ok' | 'bad'>;
+  /** Forgot password: the recovery key decrypts the database and a new password is set. false = wrong key. */
+  recoverWithKey: (recoveryKey: string, newPassword: string) => Promise<boolean>;
   /** Replaces a legacy plain password / weak hash with a SHA-256 hash after a successful login. */
   migratePasswordHash: (passwordHash: string) => void;
-  /** Replaces the whole database with a validated backup. The session survives only for the same account. */
+  /** Replaces the store data with a validated backup. The current account and its password stay. */
   restoreBackup: (data: AppData) => void;
-  /** Starts a session for the registered user. Credentials must be verified by the caller. */
-  signIn: () => void;
-  /** Clears the session only; store, user, products, customers and sales stay in localStorage. */
-  logout: () => void;
-  /** Deletes everything (store, account, data) → the app returns to registration. */
-  resetAll: () => void;
+  /** Saves, then closes the session: the data key is dropped from memory. */
+  logout: () => Promise<void>;
+  /** Deletes everything (store, account, data, photos) → the app returns to registration. */
+  resetAll: () => Promise<void>;
   /* ---- settings ---- */
   updateStore: (patch: Partial<Omit<StoreProfile, 'id'>>) => void;
-  /**
-   * Updates the account. A new passwordHash drops any legacy password and the demo flag;
-   * a new recoveryKeyHash stamps recoveryKeyCreatedAt.
-   */
-  updateUser: (patch: Partial<Pick<UserAccount, 'name' | 'login' | 'passwordHash' | 'securityQuestion' | 'securityAnswerHash' | 'recoveryKeyHash'>>) => void;
+  /** Name and login. */
+  updateUser: (patch: Partial<Pick<UserAccount, 'name' | 'login'>>) => void;
+  /** New password: re-encrypts the database key with it. The caller verifies the current password. */
+  changePassword: (newPassword: string) => Promise<void>;
+  /** New recovery key: the previous one stops working. */
+  setRecoveryKey: (recoveryKey: string) => Promise<void>;
   /** Replaces products, customers and sales with demo ones; the store and account are kept. */
   loadDemoCatalog: () => void;
   /** Replaces sales history with generated demo sales for the current products and customers. */
@@ -57,52 +80,154 @@ interface StoreContextType {
   /* ---- sales (POS integration point) ---- */
   addSale: (lines: NewSaleLine[], paymentType: PaymentType, customerId?: string) => SaleResult;
   refundSale: (saleId: string, lines?: RefundLine[]) => { ok: boolean; error?: string };
-  /** Set when the last write to localStorage failed (e.g. quota exceeded by photos). */
+  /** Set when the last save to disk failed. */
   storageError: string | null;
 }
 
 const StoreContext = createContext<StoreContextType | undefined>(undefined);
 
+/** Unencrypted data left by an older version in the browser (only in development builds). */
+function readLegacy(): AppData | null {
+  try {
+    const d = parseStoredData(localStorage.getItem(STORAGE_KEY));
+    return d.store && d.user ? { ...d, currentUser: null } : null;
+  } catch {
+    return null;
+  }
+}
+
+const SAVE_DELAY_MS = 250;
+
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [data, setData] = useState<AppData>(loadData);
+  const [data, setData] = useState<AppData>(createEmptyData);
+  const [vault, setVault] = useState<VaultState>('loading');
   const [storageError, setStorageError] = useState<string | null>(null);
+  const [canRecover, setCanRecover] = useState(false);
+  const session = useRef<VaultSession | null>(null);
+  const file = useRef<VaultFile | null>(null);
 
   // Idempotent: formatCurrency() everywhere follows the store's currency.
   setDefaultCurrency(data.store?.currency);
 
-  // Another tab (e.g. POS in a second window) changed the data → adopt it, so every screen updates live.
+  /* ---- startup: find the database ---- */
   useEffect(() => {
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) setData(loadData());
+    let alive = true;
+    readVault()
+      .then(found => {
+        if (!alive) return;
+        if (found) {
+          file.current = found;
+          setCanRecover(Boolean(found.recovery));
+          setData(lockedView(found.meta));
+          setVault('locked');
+          return;
+        }
+        const legacy = readLegacy();
+        if (legacy) {
+          setData(legacy);
+          setVault('legacy');
+        } else setVault('none');
+      })
+      .catch(() => {
+        if (!alive) return;
+        setStorageError('Не вдалося прочитати файл даних.');
+        setVault('none');
+      });
+    return () => {
+      alive = false;
     };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  /* ---- autosave: encrypt and write shortly after every change ---- */
   useEffect(() => {
-    // Mirrors the outcome of the external write into state; React bails out when the value is unchanged.
-    let error: string | null = null;
-    try {
-      const json = JSON.stringify(data);
-      // Skip identical writes (also prevents echo loops between tabs).
-      if (localStorage.getItem(STORAGE_KEY) !== json) localStorage.setItem(STORAGE_KEY, json);
-    } catch {
-      error =
-        'Не вдалося зберегти дані в браузері: перевищено ліміт сховища. Зменште кількість фото або використовуйте посилання (URL) замість файлів.';
-    }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStorageError(error);
-  }, [data]);
+    if (vault !== 'open' || !session.current) return;
+    const s = session.current;
+    const t = window.setTimeout(async () => {
+      try {
+        const withFiles = await externalizePhotos(data);
+        if (withFiles !== data) {
+          setData(withFiles); // photos moved to files → this effect runs again and saves the small database
+          return;
+        }
+        await saveVault(s, data);
+        file.current = s.file;
+        setStorageError(null);
+      } catch {
+        setStorageError('Не вдалося зберегти дані на диск. Перевірте вільне місце і не закривайте програму.');
+      }
+    }, SAVE_DELAY_MS);
+    return () => window.clearTimeout(t);
+  }, [data, vault]);
+
+  const openWith = useCallback((s: VaultSession, next: AppData) => {
+    session.current = s;
+    file.current = s.file;
+    setPhotoKey(s.dataKey);
+    setSessionLocked(false);
+    setData({ ...next, currentUser: next.user ? toSessionUser(next.user) : null });
+    setVault('open');
+  }, []);
 
   /* ---- auth / onboarding ---- */
 
-  const registerStore = useCallback(({ store, user, withDemoData }: RegisterStoreInput) => {
-    setSessionLocked(false);
-    const catalog = withDemoData ? createDemoCatalog(user.id) : { products: [], customers: [], sales: [] };
-    setData({ store, user, currentUser: toSessionUser(user), ...catalog, sessions: [] });
-  }, []);
+  const registerStore = useCallback(
+    async ({ store, user, withDemoData, password, recoveryKey }: RegisterStoreInput) => {
+      const catalog = withDemoData ? createDemoCatalog(user.id) : { products: [], customers: [], sales: [] };
+      const next: AppData = { store, user, currentUser: null, ...catalog, sessions: [] };
+      const s = await createVault(next, password, recoveryKey);
+      localStorage.removeItem(STORAGE_KEY);
+      openWith(s, next);
+    },
+    [openWith]
+  );
 
-  const openDemoWorkspace = useCallback(async () => setData(await createDemoWorkspace()), []);
+  const openDemoWorkspace = useCallback(async () => {
+    const next = await createDemoWorkspace();
+    const s = await createVault(next, DEMO_PASSWORD, null);
+    localStorage.removeItem(STORAGE_KEY);
+    openWith(s, next);
+  }, [openWith]);
+
+  const signIn = useCallback(
+    async (login: string, password: string): Promise<'ok' | 'bad'> => {
+      if (vault === 'legacy') {
+        // Older unencrypted data: check the old way, then convert it into an encrypted database.
+        const legacy = readLegacy();
+        if (!legacy?.user || normalizeLogin(login) !== legacy.user.login || !(await verifyPassword(legacy.user, password))) return 'bad';
+        const user = { ...legacy.user, passwordHash: await hashPassword(password, legacy.user.id), legacyPassword: undefined };
+        const next = { ...legacy, user };
+        const s = await createVault(next, password, null); // no recovery key yet → Settings asks to create one
+        localStorage.removeItem(STORAGE_KEY);
+        openWith(s, next);
+        return 'ok';
+      }
+      const f = file.current;
+      if (!f || normalizeLogin(login) !== f.meta.user.login) {
+        await new Promise(r => setTimeout(r, 400)); // same timing as a wrong password
+        return 'bad';
+      }
+      const opened = await unlockWithPassword(f, password);
+      if (!opened) return 'bad';
+      openWith(opened.session, opened.data);
+      prunePhotos(opened.data).catch(() => undefined);
+      return 'ok';
+    },
+    [vault, openWith]
+  );
+
+  const recoverWithKey = useCallback(
+    async (recoveryKey: string, newPassword: string) => {
+      const f = file.current;
+      if (!f) return false;
+      const opened = await unlockWithRecoveryKey(f, recoveryKey);
+      if (!opened) return false;
+      await setVaultPassword(opened.session, newPassword);
+      const user = opened.data.user ? { ...opened.data.user, passwordHash: await hashPassword(newPassword, opened.data.user.id), legacyPassword: undefined } : null;
+      openWith(opened.session, { ...opened.data, user });
+      return true;
+    },
+    [openWith]
+  );
 
   const migratePasswordHash = useCallback((passwordHash: string) => {
     setData(prev => (prev.user ? { ...prev, user: { ...prev.user, passwordHash, legacyPassword: undefined } } : prev));
@@ -111,24 +236,42 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const restoreBackup = useCallback((next: AppData) => {
     setData(prev => ({
       ...next,
-      currentUser: prev.currentUser && next.user && prev.currentUser.id === next.user.id ? toSessionUser(next.user) : null,
+      // The vault is locked with the current password: keep the current account and its credentials.
+      user: prev.user,
+      currentUser: prev.currentUser,
+      store: next.store ? { ...next.store, id: prev.store?.id ?? next.store.id } : prev.store,
     }));
   }, []);
 
-  // A fresh login, a logout or a reset always starts unlocked.
-  const signIn = useCallback(() => {
+  const logout = useCallback(async () => {
+    const s = session.current;
     setSessionLocked(false);
-    setData(prev => (prev.user ? { ...prev, currentUser: toSessionUser(prev.user) } : prev));
-  }, []);
+    if (s) {
+      try {
+        await saveVault(s, data);
+        file.current = s.file;
+      } catch {
+        /* the last autosave is on disk; nothing else to do */
+      }
+    }
+    await flushVault();
+    session.current = null;
+    setPhotoKey(null);
+    const f = file.current;
+    setCanRecover(Boolean(f?.recovery));
+    setData(f ? lockedView(f.meta) : createEmptyData());
+    setVault(f ? 'locked' : 'none');
+  }, [data]);
 
-  const logout = useCallback(() => {
+  const resetAll = useCallback(async () => {
+    session.current = null;
+    setPhotoKey(null);
     setSessionLocked(false);
-    setData(prev => ({ ...prev, currentUser: null }));
-  }, []);
-
-  const resetAll = useCallback(() => {
-    setSessionLocked(false);
+    await deleteVault();
+    localStorage.removeItem(STORAGE_KEY);
+    file.current = null;
     setData(createEmptyData());
+    setVault('none');
   }, []);
 
   /* ---- settings ---- */
@@ -137,19 +280,29 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setData(prev => (prev.store ? { ...prev, store: { ...prev.store, ...patch } } : prev));
   }, []);
 
-  const updateUser = useCallback((patch: Partial<Pick<UserAccount, 'name' | 'login' | 'passwordHash' | 'securityQuestion' | 'securityAnswerHash' | 'recoveryKeyHash'>>) => {
+  const updateUser = useCallback((patch: Partial<Pick<UserAccount, 'name' | 'login'>>) => {
     setData(prev => {
       if (!prev.user) return prev;
-      // A new password hash replaces any legacy/demo plain password.
-      const user: UserAccount = {
-        ...prev.user,
-        ...patch,
-        ...(patch.passwordHash ? { legacyPassword: undefined, isDemo: false } : {}),
-        ...(patch.recoveryKeyHash ? { recoveryKeyCreatedAt: Date.now() } : {}),
-      };
+      const user: UserAccount = { ...prev.user, ...patch };
       return { ...prev, user, currentUser: prev.currentUser ? toSessionUser(user) : null };
     });
   }, []);
+
+  const changePassword = useCallback(async (newPassword: string) => {
+    const s = session.current;
+    if (!s || !data.user) throw new Error('locked');
+    const passwordHash = await hashPassword(newPassword, data.user.id);
+    await setVaultPassword(s, newPassword);
+    setData(prev => (prev.user ? { ...prev, user: { ...prev.user, passwordHash, legacyPassword: undefined, isDemo: false } } : prev));
+  }, [data.user]);
+
+  const setRecoveryKey = useCallback(async (recoveryKey: string) => {
+    const s = session.current;
+    if (!s || !data.user) throw new Error('locked');
+    const recoveryKeyHash = await hashRecoveryKey(recoveryKey, data.user.id);
+    await setVaultRecoveryKey(s, recoveryKey);
+    setData(prev => (prev.user ? { ...prev, user: { ...prev.user, recoveryKeyHash, recoveryKeyCreatedAt: Date.now() } } : prev));
+  }, [data.user]);
 
   const loadDemoCatalog = useCallback(() => {
     setData(prev => ({ ...prev, ...createDemoCatalog(prev.user?.id) }));
@@ -227,15 +380,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     <StoreContext.Provider
       value={{
         data,
+        vault,
+        canRecover,
         registerStore,
         openDemoWorkspace,
+        signIn,
+        recoverWithKey,
         migratePasswordHash,
         restoreBackup,
-        signIn,
         logout,
         resetAll,
         updateStore,
         updateUser,
+        changePassword,
+        setRecoveryKey,
         loadDemoCatalog,
         seedDemoSales,
         addProduct,

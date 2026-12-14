@@ -1,17 +1,14 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, PlayCircle, ShieldCheck, Store, UserRound } from 'lucide-react';
+import { Eye, EyeOff, PlayCircle, Store, UserRound } from 'lucide-react';
 import type { StoreProfile, UserAccount } from '../types/store';
 import { useStore, type RegisterStoreInput } from '../context/StoreContext';
 import AuthLayout from '../components/auth/AuthLayout';
 import RecoveryKeyPanel from '../components/auth/RecoveryKeyPanel';
-import SecurityQuestionFields from '../components/auth/SecurityQuestionFields';
 import Button from '../components/ui/Button';
 import Input from '../components/ui/Input';
 import {
-  CURRENCIES, InsecureContextError, PASSWORD_MIN, generateRecoveryKey, hashAnswer, hashPassword, hashRecoveryKey, normalizeLogin,
-  validateLogin, validatePassword,
+  CURRENCIES, InsecureContextError, PASSWORD_MIN, generateRecoveryKey, hashPassword, hashRecoveryKey, normalizeLogin, validateLogin, validatePassword,
 } from '../lib/auth';
-import { emptySecurityDraft, questionText, validateSecurityDraft, type SecurityQuestionDraft } from '../lib/securityForm';
 import { generateId } from '../lib/utils';
 
 interface FormState {
@@ -25,19 +22,11 @@ interface FormState {
   withDemoData: boolean;
 }
 
-type Errors = Partial<Record<keyof FormState | 'securityCustom' | 'securityAnswer', string>>;
+type Errors = Partial<Record<keyof FormState, string>>;
 
-const FIELD_ORDER: (keyof Errors)[] = ['storeName', 'city', 'currency', 'name', 'login', 'password', 'passwordConfirm', 'securityCustom', 'securityAnswer'];
+const FIELD_ORDER: (keyof Errors)[] = ['storeName', 'city', 'currency', 'name', 'login', 'password', 'passwordConfirm'];
 
-function validate(f: FormState, sq: SecurityQuestionDraft): Errors {
-  const e = validateForm(f);
-  const s = validateSecurityDraft(sq, f.password);
-  if (s.custom) e.securityCustom = s.custom;
-  if (s.answer) e.securityAnswer = s.answer;
-  return e;
-}
-
-function validateForm(f: FormState): Errors {
+function validate(f: FormState): Errors {
   const e: Errors = {};
   if (!f.storeName.trim()) e.storeName = 'Вкажіть назву магазину';
   else if (f.storeName.trim().length < 2) e.storeName = 'Назва має містити щонайменше 2 символи';
@@ -59,7 +48,6 @@ const RegisterPage: React.FC = () => {
   const [form, setForm] = useState<FormState>({
     storeName: '', city: '', currency: 'UAH', name: '', login: '', password: '', passwordConfirm: '', withDemoData: false,
   });
-  const [security, setSecurity] = useState<SecurityQuestionDraft>(emptySecurityDraft);
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -71,12 +59,7 @@ const RegisterPage: React.FC = () => {
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     const next = { ...form, [key]: value };
     setForm(next);
-    if (submitted) setErrors(validate(next, security)); // live feedback after the first attempt
-  };
-
-  const setSec = (next: SecurityQuestionDraft) => {
-    setSecurity(next);
-    if (submitted) setErrors(validate(form, next));
+    if (submitted) setErrors(validate(next)); // live feedback after the first attempt
   };
 
   const openDemo = async () => {
@@ -91,7 +74,7 @@ const RegisterPage: React.FC = () => {
     ev.preventDefault();
     if (saving) return;
     setSubmitted(true);
-    const e = validate(form, security);
+    const e = validate(form);
     setErrors(e);
     const firstBad = FIELD_ORDER.find(k => e[k]);
     if (firstBad) {
@@ -112,19 +95,17 @@ const RegisterPage: React.FC = () => {
       };
       const id = `user-${generateId()}`;
       const recoveryKey = generateRecoveryKey();
-      // Only hashes are kept: password, answer and recovery key never reach localStorage in plain text.
+      // Password and recovery key are never saved: they only encrypt the database (hashes are kept inside it).
       const user: UserAccount = {
         id,
         name: form.name.trim(),
         login: normalizeLogin(form.login),
         passwordHash: await hashPassword(form.password, id),
-        securityQuestion: questionText(security),
-        securityAnswerHash: await hashAnswer(security.answer, id),
         recoveryKeyHash: await hashRecoveryKey(recoveryKey, id),
         recoveryKeyCreatedAt: Date.now(),
         createdAt: Date.now(),
       };
-      setPending({ input: { store, user, withDemoData: form.withDemoData }, recoveryKey });
+      setPending({ input: { store, user, withDemoData: form.withDemoData, password: form.password, recoveryKey }, recoveryKey });
       setSaving(false);
       window.scrollTo({ top: 0 });
     } catch (err) {
@@ -141,9 +122,17 @@ const RegisterPage: React.FC = () => {
           storeName={pending.input.store.name}
           login={pending.input.user.login}
           continueLabel="Увійти в систему"
-          // Creates store + account and signs in → App switches to the main interface.
-          onContinue={() => registerStore(pending.input)}
+          // Creates store + account + encrypted database and signs in → App switches to the main interface.
+          onContinue={async () => {
+            setFatal(null);
+            try {
+              await registerStore(pending.input);
+            } catch {
+              setFatal('Не вдалося зберегти дані на диск. Перевірте вільне місце й спробуйте ще раз.');
+            }
+          }}
         />
+        {fatal && <p className="mt-3 text-sm text-red-600 text-center">{fatal}</p>}
         <button type="button" onClick={() => setPending(null)} className="mt-4 w-full text-sm text-brand-text/55 hover:text-brand-text">
           ← Повернутися до форми
         </button>
@@ -232,15 +221,7 @@ const RegisterPage: React.FC = () => {
               error={errors.passwordConfirm}
             />
           </div>
-          <p className="text-xs text-brand-text/50 ml-1">Власник має повний доступ до всіх розділів. Дані зберігаються лише в цьому браузері.</p>
-        </fieldset>
-
-        <fieldset className="space-y-4">
-          <legend className="flex items-center gap-2 text-sm font-bold text-brand-accent-dark mb-3">
-            <ShieldCheck size={16} /> 3. Відновлення доступу
-          </legend>
-          <SecurityQuestionFields value={security} onChange={setSec} errors={{ custom: errors.securityCustom, answer: errors.securityAnswer }} idPrefix="reg-sq" />
-          <p className="text-xs text-brand-text/50 ml-1">Після реєстрації ви також отримаєте ключ відновлення — його покажемо на наступному кроці.</p>
+          <p className="text-xs text-brand-text/50 ml-1">Пароль шифрує всі дані магазину. Після реєстрації ви отримаєте ключ відновлення на випадок, якщо пароль забудете.</p>
         </fieldset>
 
         <label className="flex items-start gap-3 text-sm cursor-pointer">

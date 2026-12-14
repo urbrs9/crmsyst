@@ -12,6 +12,7 @@ import {
 } from '../../lib/backup';
 import { InsecureContextError } from '../../lib/auth';
 import { downloadText, fileSlug, fileStamp } from '../../lib/download';
+import { inlinePhotos } from '../../lib/photos';
 import { saveLabelDesign } from '../../lib/labelDesign';
 import { BACKUP_WARN_DAYS, backupStatus, saveSecurityPrefs } from '../../lib/security';
 import { cn } from '../../lib/utils';
@@ -41,8 +42,8 @@ const BackupSection: React.FC = () => {
 
   const base = `crm-backup-${fileSlug(data.store?.name ?? '')}-${fileStamp()}`;
 
-  const exportPlain = () => {
-    downloadText(`${base}.json`, JSON.stringify(buildBackup(data)), 'application/json');
+  const exportPlain = async () => {
+    downloadText(`${base}.json`, JSON.stringify(buildBackup(await inlinePhotos(data))), 'application/json');
     saveSecurityPrefs({ lastBackupAt: Date.now() });
     setDone('Бекап збережено у «Завантаження»');
   };
@@ -55,7 +56,7 @@ const BackupSection: React.FC = () => {
     setBusy(true);
     setEncError(null);
     try {
-      const env = await encryptBackup(buildBackup(data), encPw);
+      const env = await encryptBackup(buildBackup(await inlinePhotos(data)), encPw);
       downloadText(`${base}.enc.json`, JSON.stringify(env), 'application/json');
       saveSecurityPrefs({ lastBackupAt: Date.now() });
       setDone('Зашифрований бекап збережено. Без пароля його не відкрити — не загубіть пароль!');
@@ -131,7 +132,7 @@ const BackupSection: React.FC = () => {
               Останній бекап: <b>{dateTime.format(prefs.lastBackupAt!)}</b> ({status.days === 0 ? 'сьогодні' : `${status.days} дн. тому`})
             </>
           )}
-          {status.level !== 'ok' && <div className="text-xs mt-0.5">Дані зберігаються лише в цьому браузері — очищення кешу чи поломка ПК їх знищать. Робіть бекап щонайменше раз на {BACKUP_WARN_DAYS} днів.</div>}
+          {status.level !== 'ok' && <div className="text-xs mt-0.5">Програма щодня сама робить зашифровану копію на цьому комп’ютері, але поломка диска знищить і її. Зберігайте бекап на флешці чи в хмарі щонайменше раз на {BACKUP_WARN_DAYS} днів.</div>}
         </div>
       </div>
 

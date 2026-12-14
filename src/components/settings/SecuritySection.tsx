@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, CheckCircle2, HelpCircle, KeyRound, ShieldCheck, Timer, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, KeyRound, Lock, ShieldCheck, Timer, XCircle } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import { useGuard } from '../../hooks/useGuard';
 import { useSecurityPrefs } from '../../hooks/useSecurityPrefs';
@@ -7,12 +7,8 @@ import Button from '../ui/Button';
 import Input from '../ui/Input';
 import Modal from '../ui/Modal';
 import RecoveryKeyPanel from '../auth/RecoveryKeyPanel';
-import SecurityQuestionFields from '../auth/SecurityQuestionFields';
-import { Saved, Section } from './Section';
-import {
-  InsecureContextError, MAX_LOGIN_ATTEMPTS, generateRecoveryKey, hasRecovery, hasWebCrypto, hashAnswer, hashRecoveryKey, verifyPassword,
-} from '../../lib/auth';
-import { emptySecurityDraft, questionText, validateSecurityDraft, type SecurityQuestionDraft } from '../../lib/securityForm';
+import { Section } from './Section';
+import { InsecureContextError, MAX_LOGIN_ATTEMPTS, generateRecoveryKey, hasRecovery, hasWebCrypto, verifyPassword } from '../../lib/auth';
 import { AUTO_LOCK_LABEL, AUTO_LOCK_OPTIONS, saveSecurityPrefs } from '../../lib/security';
 import { cn } from '../../lib/utils';
 
@@ -47,46 +43,18 @@ const StatusRow: React.FC<{ ok: boolean; icon: React.ReactNode; title: string; d
 );
 
 const SecuritySection: React.FC = () => {
-  const { data, updateUser } = useStore();
+  const { data, setRecoveryKey } = useStore();
   const user = data.user!;
   const prefs = useSecurityPrefs();
   const reauth = useReauth();
   const status = hasRecovery(user);
 
-  // Secret question
-  const [qOpen, setQOpen] = useState(false);
-  const [draft, setDraft] = useState<SecurityQuestionDraft>(emptySecurityDraft);
-  const [qPassword, setQPassword] = useState('');
-  const [qErrors, setQErrors] = useState<{ custom?: string; answer?: string; password?: string }>({});
-  const [qSaved, setQSaved] = useState(false);
   const [busy, setBusy] = useState(false);
 
   // Recovery key
   const [keyPassword, setKeyPassword] = useState('');
   const [keyError, setKeyError] = useState<string | null>(null);
   const [newKey, setNewKey] = useState<string | null>(null);
-
-  const saveQuestion = async (ev: React.SyntheticEvent<HTMLFormElement>) => {
-    ev.preventDefault();
-    if (busy) return;
-    const e = validateSecurityDraft(draft);
-    setQErrors(e);
-    if (e.custom || e.answer) return;
-    setBusy(true);
-    try {
-      const pwErr = await reauth.check(qPassword);
-      if (pwErr) return setQErrors({ password: pwErr });
-      updateUser({ securityQuestion: questionText(draft), securityAnswerHash: await hashAnswer(draft.answer, user.id) });
-      setQSaved(true);
-      setQOpen(false);
-      setDraft(emptySecurityDraft());
-      setQPassword('');
-    } catch (err) {
-      setQErrors({ password: err instanceof InsecureContextError ? err.message : 'Не вдалося зберегти' });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const issueKey = async (ev: React.SyntheticEvent<HTMLFormElement>) => {
     ev.preventDefault();
@@ -97,7 +65,7 @@ const SecuritySection: React.FC = () => {
       const pwErr = await reauth.check(keyPassword);
       if (pwErr) return setKeyError(pwErr);
       const key = generateRecoveryKey();
-      updateUser({ recoveryKeyHash: await hashRecoveryKey(key, user.id) }); // the previous key stops working
+      await setRecoveryKey(key); // the previous key stops working
       setNewKey(key);
       setKeyPassword('');
     } catch (err) {
@@ -108,7 +76,7 @@ const SecuritySection: React.FC = () => {
   };
 
   return (
-    <Section id="security" icon={<ShieldCheck size={18} className="text-brand-accent-dark" />} title="Безпека" description="Відновлення доступу та автоблокування екрана. Паролі, відповіді й ключі зберігаються лише як хеші SHA-256.">
+    <Section id="security" icon={<ShieldCheck size={18} className="text-brand-accent-dark" />} title="Безпека" description="Шифрування даних, відновлення доступу та автоблокування екрана.">
       {!hasWebCrypto() && (
         <div className="mb-4 flex gap-2 p-3 rounded-xl border border-red-200 bg-red-50 text-sm text-red-800">
           <AlertTriangle size={16} className="shrink-0 mt-0.5" /> Браузер вимкнув Web Crypto: відкрийте CRM через https:// або localhost, інакше зміна паролів і шифрування недоступні.
@@ -122,7 +90,7 @@ const SecuritySection: React.FC = () => {
           title="Ключ відновлення"
           detail={status.key ? `Створено ${user.recoveryKeyCreatedAt ? dateFmt.format(user.recoveryKeyCreatedAt) : 'раніше'}` : 'Не створено — створіть зараз'}
         />
-        <StatusRow ok={status.question} icon={<HelpCircle size={18} />} title="Секретне питання" detail={status.question ? user.securityQuestion! : 'Не налаштовано'} />
+        <StatusRow ok icon={<Lock size={18} />} title="Шифрування даних" detail="AES-256, ключ виводиться з вашого пароля" />
       </div>
 
       {/* Recovery key */}
@@ -131,7 +99,7 @@ const SecuritySection: React.FC = () => {
           <KeyRound size={16} /> {status.key ? 'Перевипустити ключ відновлення' : 'Створити ключ відновлення'}
         </h3>
         <p className="text-xs text-brand-text/55">
-          {status.key ? 'Новий ключ замінить старий — старий перестане діяти. Корисно, якщо ключ загубився або ним міг скористатися хтось інший.' : 'Без ключа відновити доступ можна буде лише через секретне питання.'}
+          {status.key ? 'Новий ключ замінить старий — старий перестане діяти. Корисно, якщо ключ загубився або ним міг скористатися хтось інший.' : 'Без ключа забутий пароль не відновити, а дані без нього не розшифрувати. Створіть ключ і збережіть його в надійному місці.'}
         </p>
         <div className="flex flex-col sm:flex-row gap-3 sm:items-start">
           <div className="flex-1">
@@ -142,33 +110,6 @@ const SecuritySection: React.FC = () => {
           </Button>
         </div>
       </form>
-
-      {/* Secret question */}
-      <div className="mt-6 pt-5 border-t border-brand-accent/15 space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="flex items-center gap-2 text-sm font-bold">
-            <HelpCircle size={16} /> Секретне питання
-          </h3>
-          <div className="flex items-center gap-3">
-            <Saved show={qSaved} />
-            {!qOpen && (
-              <Button size="sm" variant="ghost" onClick={() => { setQOpen(true); setQSaved(false); }}>
-                {status.question ? 'Змінити' : 'Налаштувати'}
-              </Button>
-            )}
-          </div>
-        </div>
-        {qOpen && (
-          <form onSubmit={saveQuestion} noValidate className="space-y-4 p-4 rounded-xl bg-brand-accent/5">
-            <SecurityQuestionFields value={draft} onChange={d => { setDraft(d); setQErrors({}); }} errors={qErrors} idPrefix="set-sq" />
-            <Input label="Поточний пароль" type="password" autoComplete="current-password" value={qPassword} onChange={e => { setQPassword(e.target.value); setQErrors(p => ({ ...p, password: undefined })); }} error={qErrors.password} />
-            <div className="flex gap-3">
-              <Button type="button" variant="secondary" onClick={() => { setQOpen(false); setQErrors({}); }}>Скасувати</Button>
-              <Button type="submit" disabled={busy || reauth.locked} isLoading={busy}>Зберегти питання</Button>
-            </div>
-          </form>
-        )}
-      </div>
 
       {/* Auto-lock */}
       <div className="mt-6 pt-5 border-t border-brand-accent/15">

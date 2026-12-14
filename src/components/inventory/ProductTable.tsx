@@ -3,6 +3,7 @@ import { Edit2, Trash2, PackageOpen, Zap, Check, X, ImageOff, Barcode as Barcode
 import { barcodeCoverage } from '../../lib/barcode';
 import type { Product } from '../../types/store';
 import { formatCurrency, cn } from '../../lib/utils';
+import PhotoImg from '../ui/PhotoImg';
 import {
   MARGIN_BADGE_CLASS,
   MARGIN_TEXT_CLASS,
@@ -31,7 +32,7 @@ const Thumb: React.FC<{ src?: string }> = ({ src }) => {
   return (
     <div className="w-11 h-11 rounded-lg bg-brand-accent/15 flex items-center justify-center overflow-hidden shrink-0">
       {src && !broken ? (
-        <img src={src} alt="" className="w-full h-full object-cover" onError={() => setBroken(true)} />
+        <PhotoImg src={src} alt="" className="w-full h-full object-cover" onError={() => setBroken(true)} />
       ) : src ? (
         <ImageOff size={16} className="text-brand-accent-dark" />
       ) : (
