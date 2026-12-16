@@ -5,11 +5,12 @@ import { STORAGE_KEY, createEmptyData, parseStoredData } from '../lib/persistenc
 import { hashPassword, hashRecoveryKey, normalizeLogin, toSessionUser, verifyPassword } from '../lib/auth';
 import {
   createVault, deleteVault, flushVault, lockedView, readVault, saveVault, setVaultPassword, setVaultRecoveryKey, unlockWithPassword,
-  unlockWithRecoveryKey, type VaultFile, type VaultSession,
+  unlockWithDataKey, unlockWithRecoveryKey, type VaultFile, type VaultSession,
 } from '../lib/vault';
+import { extendRemember, forgetDevice, rememberDevice, rememberedDataKey } from '../lib/remember';
 import { externalizePhotos, prunePhotos, setPhotoKey } from '../lib/photos';
 import { setDefaultCurrency } from '../lib/utils';
-import { setSessionLocked } from '../lib/security';
+import { isSessionLocked, setSessionLocked } from '../lib/security';
 import { applyRefund, applySale, type NewSaleLine, type RefundLine } from '../lib/sales';
 
 export type { NewSaleLine, RefundLine };
@@ -44,8 +45,11 @@ interface StoreContextType {
   registerStore: (input: RegisterStoreInput) => Promise<void>;
   /** Opens a ready demo workspace (demo store + demo user signed in). */
   openDemoWorkspace: () => Promise<void>;
-  /** Checks login + password by decrypting the database. 'bad' = wrong login or password. */
-  signIn: (login: string, password: string) => Promise<'ok' | 'bad'>;
+  /**
+   * Checks login + password by decrypting the database. 'bad' = wrong login or password.
+   * `remember`: keep this device signed in (see lib/remember.ts); false forgets it.
+   */
+  signIn: (login: string, password: string, remember?: boolean) => Promise<'ok' | 'bad'>;
   /** Forgot password: the recovery key decrypts the database and a new password is set. false = wrong key. */
   recoverWithKey: (recoveryKey: string, newPassword: string) => Promise<boolean>;
   /** Replaces a legacy plain password / weak hash with a SHA-256 hash after a successful login. */
@@ -110,35 +114,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Idempotent: formatCurrency() everywhere follows the store's currency.
   setDefaultCurrency(data.store?.currency);
 
-  /* ---- startup: find the database ---- */
-  useEffect(() => {
-    let alive = true;
-    readVault()
-      .then(found => {
-        if (!alive) return;
-        if (found) {
-          file.current = found;
-          setCanRecover(Boolean(found.recovery));
-          setData(lockedView(found.meta));
-          setVault('locked');
-          return;
-        }
-        const legacy = readLegacy();
-        if (legacy) {
-          setData(legacy);
-          setVault('legacy');
-        } else setVault('none');
-      })
-      .catch(() => {
-        if (!alive) return;
-        setStorageError('Не вдалося прочитати файл даних.');
-        setVault('none');
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
   /* ---- autosave: encrypt and write shortly after every change ---- */
   useEffect(() => {
     if (vault !== 'open' || !session.current) return;
@@ -169,6 +144,48 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setVault('open');
   }, []);
 
+  /* ---- startup: find the database ---- */
+  useEffect(() => {
+    let alive = true;
+    readVault()
+      .then(async found => {
+        if (!alive) return;
+        if (found) {
+          file.current = found;
+          setCanRecover(Boolean(found.recovery));
+          // "Remember me": open the database with the key kept on this device, skipping the login screen.
+          const raw = await rememberedDataKey(found);
+          const opened = raw ? await unlockWithDataKey(found, raw) : null;
+          if (!alive) return;
+          if (opened) {
+            const wasLocked = isSessionLocked(); // closed while the screen was locked → still ask for the password
+            openWith(opened.session, opened.data);
+            if (wasLocked) setSessionLocked(true);
+            extendRemember().catch(() => undefined);
+            prunePhotos(opened.data).catch(() => undefined);
+            return;
+          }
+          if (raw) await forgetDevice(); // key no longer fits (database replaced) → forget it
+          setData(lockedView(found.meta));
+          setVault('locked');
+          return;
+        }
+        const legacy = readLegacy();
+        if (legacy) {
+          setData(legacy);
+          setVault('legacy');
+        } else setVault('none');
+      })
+      .catch(() => {
+        if (!alive) return;
+        setStorageError('Не вдалося прочитати файл даних.');
+        setVault('none');
+      });
+    return () => {
+      alive = false;
+    };
+  }, [openWith]);
+
   /* ---- auth / onboarding ---- */
 
   const registerStore = useCallback(
@@ -190,7 +207,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [openWith]);
 
   const signIn = useCallback(
-    async (login: string, password: string): Promise<'ok' | 'bad'> => {
+    async (login: string, password: string, remember = false): Promise<'ok' | 'bad'> => {
+      const keep = (s: VaultSession) => (remember ? rememberDevice(s) : forgetDevice()).catch(() => undefined);
       if (vault === 'legacy') {
         // Older unencrypted data: check the old way, then convert it into an encrypted database.
         const legacy = readLegacy();
@@ -200,6 +218,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         const s = await createVault(next, password, null); // no recovery key yet → Settings asks to create one
         localStorage.removeItem(STORAGE_KEY);
         openWith(s, next);
+        await keep(s);
         return 'ok';
       }
       const f = file.current;
@@ -210,6 +229,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const opened = await unlockWithPassword(f, password);
       if (!opened) return 'bad';
       openWith(opened.session, opened.data);
+      await keep(opened.session);
       prunePhotos(opened.data).catch(() => undefined);
       return 'ok';
     },
@@ -222,6 +242,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (!f) return false;
       const opened = await unlockWithRecoveryKey(f, recoveryKey);
       if (!opened) return false;
+      await forgetDevice(); // a new password starts a fresh sign-in; "Remember me" can be ticked again at login
       await setVaultPassword(opened.session, newPassword);
       const user = opened.data.user ? { ...opened.data.user, passwordHash: await hashPassword(newPassword, opened.data.user.id), legacyPassword: undefined } : null;
       openWith(opened.session, { ...opened.data, user });
@@ -247,6 +268,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const logout = useCallback(async () => {
     const s = session.current;
     setSessionLocked(false);
+    await forgetDevice(); // "Вийти" signs out of this device for real
     if (s) {
       try {
         await saveVault(s, data);
@@ -265,6 +287,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [data]);
 
   const resetAll = useCallback(async () => {
+    await forgetDevice();
     session.current = null;
     setPhotoKey(null);
     setSessionLocked(false);

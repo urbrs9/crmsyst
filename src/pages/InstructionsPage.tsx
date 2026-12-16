@@ -9,6 +9,7 @@ import { LOW_MARGIN_THRESHOLD, LOW_STOCK_THRESHOLD, MAX_PHOTOS } from '../lib/in
 import { CRITICAL_RUNWAY_DAYS, LOW_VARIANT_QTY, RUN_RATE_WINDOW_DAYS, VELOCITY_WINDOW_DAYS } from '../lib/analytics';
 import { LOCKOUT_MS, MAX_LOGIN_ATTEMPTS, PASSWORD_MIN } from '../lib/auth';
 import { BACKUP_PASSWORD_MIN } from '../lib/backup';
+import { REMEMBER_DAYS } from '../lib/remember';
 import { BACKUP_WARN_DAYS } from '../lib/security';
 
 interface InstructionsPageProps {
@@ -434,6 +435,11 @@ const InstructionsPage: React.FC<InstructionsPageProps> = ({ onNavigate }) => {
                 <>Пароль — від {PASSWORD_MIN} символів. Після {MAX_LOGIN_ATTEMPTS} помилок вхід блокується на {LOCKOUT_MS / 1000} секунд.</>,
                 <>
                   <B>Автоблокування</B> (Налаштування → Безпека) закриває екран паролем після 5, 15 або 30 хвилин без дій.
+                </>,
+                <>
+                  <B>Запам'ятати мене</B> — галочка на екрані входу. Наступні {REMEMBER_DAYS} днів програма відкривається без логіна й пароля; строк
+                  подовжується з кожним запуском. Вмикайте лише на своєму комп'ютері. Вимкнути: кнопка <B>Вийти</B> або Налаштування → Безпека →{' '}
+                  <B>Забути цей комп'ютер</B>. Кнопка «Заблокувати» й автоблокування все одно просять пароль.
                 </>,
               ]}
             />

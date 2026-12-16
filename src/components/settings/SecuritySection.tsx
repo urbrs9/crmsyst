@@ -8,6 +8,7 @@ import Input from '../ui/Input';
 import Modal from '../ui/Modal';
 import RecoveryKeyPanel from '../auth/RecoveryKeyPanel';
 import { Section } from './Section';
+import RememberDevice from './RememberDevice';
 import { InsecureContextError, MAX_LOGIN_ATTEMPTS, generateRecoveryKey, hasRecovery, hasWebCrypto, verifyPassword } from '../../lib/auth';
 import { AUTO_LOCK_LABEL, AUTO_LOCK_OPTIONS, saveSecurityPrefs } from '../../lib/security';
 import { cn } from '../../lib/utils';
@@ -132,6 +133,8 @@ const SecuritySection: React.FC = () => {
           ))}
         </div>
       </div>
+
+      <RememberDevice />
 
       <Modal isOpen={!!newKey} onClose={() => setNewKey(null)} title="Новий ключ відновлення" className="max-w-lg">
         {newKey && <RecoveryKeyPanel recoveryKey={newKey} storeName={data.store?.name ?? ''} login={user.login} continueLabel="Готово" onContinue={() => setNewKey(null)} />}

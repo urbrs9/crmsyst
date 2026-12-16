@@ -9,6 +9,7 @@ import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
 import { InsecureContextError, MAX_LOGIN_ATTEMPTS } from '../lib/auth';
 import { DEMO_LOGIN, DEMO_PASSWORD } from '../lib/demoData';
+import { REMEMBER_DAYS, loadRememberChoice, saveRememberChoice } from '../lib/remember';
 import { cn } from '../lib/utils';
 
 /** Shown when a store is registered but nobody is signed in. */
@@ -22,6 +23,8 @@ const LoginPage: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  // The checkbox keeps its last state, so a shop that uses it doesn't tick it every time.
+  const [remember, setRemember] = useState(loadRememberChoice);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetConfirm, setResetConfirm] = useState('');
 
@@ -33,7 +36,8 @@ const LoginPage: React.FC = () => {
     setError(null);
     try {
       // The password is checked by decrypting the database. Same message for a wrong login or password.
-      if ((await signIn(login, password)) === 'ok') {
+      saveRememberChoice(remember);
+      if ((await signIn(login, password, remember)) === 'ok') {
         guard.success();
         return;
       }
@@ -155,6 +159,21 @@ const LoginPage: React.FC = () => {
             {guard.locked ? `Забагато невдалих спроб. Спробуйте через ${guard.secondsLeft} с.` : error}
           </p>
         )}
+
+        <label className="flex items-start gap-3 rounded-xl px-1 py-1 text-sm cursor-pointer select-none">
+          <input
+            type="checkbox"
+            className="mt-0.5 size-4 accent-brand-primary"
+            checked={remember}
+            onChange={e => setRemember(e.target.checked)}
+          />
+          <span>
+            <span className="font-medium">Запам'ятати мене на цьому комп'ютері</span>
+            <span className="block text-xs text-brand-text/55">
+              Наступні {REMEMBER_DAYS} днів програма відкриватиметься без пароля. Не вмикайте на чужому чи спільному комп'ютері.
+            </span>
+          </span>
+        </label>
 
         <Button type="submit" className="w-full py-3" disabled={guard.locked || checking} isLoading={checking}>
           <LogIn size={16} className="mr-2" /> {guard.locked ? `Заблоковано · ${guard.secondsLeft} с` : checking ? 'Розшифровуємо дані…' : 'Увійти'}

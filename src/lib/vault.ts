@@ -129,6 +129,15 @@ export async function unlockWithPassword(file: VaultFile, password: string) {
   return raw ? openSession(file, raw) : null;
 }
 
+/** Opens the vault with a data key kept by "Remember me" (see lib/remember.ts). null = the key doesn't fit this vault. */
+export async function unlockWithDataKey(file: VaultFile, raw: Uint8Array<ArrayBuffer>) {
+  try {
+    return await openSession(file, raw);
+  } catch {
+    return null;
+  }
+}
+
 /** null = wrong recovery key (or none set up). */
 export async function unlockWithRecoveryKey(file: VaultFile, recoveryKey: string) {
   if (!file.recovery) return null;
