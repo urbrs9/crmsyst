@@ -8,6 +8,7 @@ import Modal from '../components/ui/Modal';
 import { Saved, Section } from '../components/settings/Section';
 import SecuritySection from '../components/settings/SecuritySection';
 import BackupSection from '../components/settings/BackupSection';
+import AppUpdateSection from '../components/settings/AppUpdateSection';
 import { CURRENCIES, InsecureContextError, MAX_LOGIN_ATTEMPTS, normalizeLogin, validateLogin, validatePassword, verifyPassword } from '../lib/auth';
 
 const num = (s: string) => Number(s.replace(',', '.'));
@@ -233,6 +234,7 @@ const SettingsPage: React.FC = () => (
     <AccountSection />
     <SecuritySection />
     <BackupSection />
+    <AppUpdateSection />
     <DataSection />
   </div>
 );
