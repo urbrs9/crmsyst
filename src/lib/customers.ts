@@ -119,3 +119,30 @@ export function customerStats(sales: Sale[]): Map<string, CustomerStats> {
   }
   return map;
 }
+
+/** Customers in Ukrainian alphabetical order (the order of every customer picker). */
+export const sortCustomers = <T extends Pick<Customer, 'name'>>(list: T[]): T[] => [...list].sort((a, b) => a.name.localeCompare(b.name, 'uk'));
+
+/** The query looks like a phone number (digits, spaces, +, brackets, dashes only). */
+export const looksLikePhone = (q: string) => /\d/.test(q) && /^[\d\s+()-]+$/.test(q.trim());
+
+/**
+ * Picker search: part of the name (any case, any word) or part of the phone in any format —
+ * "067", "+38067…", "067 123 45" all match +380671234567. Empty query → everyone, alphabetically.
+ */
+export function searchCustomers(customers: Customer[], query: string): Customer[] {
+  const sorted = sortCustomers(customers);
+  const q = query.trim().toLowerCase();
+  if (!q) return sorted;
+  const digits = q.replace(/\D/g, '');
+  const phoneQuery = looksLikePhone(q) && digits.length >= 2;
+  const words = q.split(/\s+/).filter(Boolean);
+  return sorted.filter(c => {
+    if (phoneQuery) return c.phone.replace(/\D/g, '').includes(digits);
+    const name = c.name.toLowerCase();
+    return words.every(w => name.includes(w));
+  });
+}
+
+/** Values for the "new customer" form from what was typed in the picker. */
+export const prefillFromQuery = (q: string): Partial<CustomerDraft> => (looksLikePhone(q) ? { phone: q.trim() } : { name: q.trim() });

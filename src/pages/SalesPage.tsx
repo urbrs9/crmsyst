@@ -12,6 +12,9 @@ import {
 } from '../lib/cart';
 import { addDays, startOfDay } from '../lib/analytics';
 import { useNow } from '../hooks/useAnalytics';
+import CustomerCombobox from '../components/customers/CustomerCombobox';
+import CustomerForm from '../components/customers/CustomerForm';
+import { prefillFromQuery } from '../lib/customers';
 
 const PAYMENT_LABEL: Record<PaymentType, string> = { cash: 'Готівка', card: 'Картка', mixed: 'Змішана' };
 const STATUS: Record<Sale['status'], { label: string; cls: string }> = {
@@ -106,7 +109,7 @@ const RefundDialog: React.FC<{ sale: Sale | null; onClose: () => void }> = ({ sa
  * ==================================================================== */
 
 const SalesPage: React.FC = () => {
-  const { data, addSale } = useStore();
+  const { data, addSale, addCustomer } = useStore();
   const { products, customers, sales } = data;
   const clock = useNow();
 
@@ -124,13 +127,14 @@ const SalesPage: React.FC = () => {
   const [historyQuery, setHistoryQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [refundId, setRefundId] = useState<string | null>(null);
+  /** Text typed in the customer picker when «Додати клієнта» was pressed; null = form closed. */
+  const [newCustomer, setNewCustomer] = useState<string | null>(null);
 
   const customer = customers.find(c => c.id === cart.customerId);
   const rows = useMemo(() => cartRows(cart.lines, products, customer), [cart.lines, products, customer]);
   const total = rows.reduce((a, r) => a + r.total, 0);
   const units = rows.reduce((a, r) => a + r.line.quantity, 0);
   const matches = useMemo(() => searchVariants(products, query), [products, query]);
-  const sortedCustomers = useMemo(() => [...customers].sort((a, b) => a.name.localeCompare(b.name, 'uk')), [customers]);
 
   const setLines = (lines: CartDraft['lines']) => setCart(c => ({ ...c, lines }));
 
@@ -338,23 +342,12 @@ const SalesPage: React.FC = () => {
         <Card title="Оформлення" icon={<ReceiptText size={18} className="text-brand-accent-dark" />} className="xl:sticky xl:top-24">
           <div className="space-y-4 text-sm">
             <div className="space-y-1.5">
-              <label htmlFor="sale-customer" className="block text-[13px] font-semibold text-brand-text/75 ml-1">
-                Клієнт
-              </label>
-              <select
-                id="sale-customer"
+              <CustomerCombobox
+                customers={customers}
                 value={cart.customerId}
-                onChange={e => setCart(c => ({ ...c, customerId: e.target.value }))}
-                className="w-full px-4 py-2.5 bg-white border border-brand-accent/30 rounded-xl"
-              >
-                <option value="">Без клієнта</option>
-                {sortedCustomers.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                    {c.discountPercent > 0 ? ` · знижка ${c.discountPercent}%` : ''}
-                  </option>
-                ))}
-              </select>
+                onChange={id => setCart(c => ({ ...c, customerId: id }))}
+                onCreate={q => setNewCustomer(q)}
+              />
               {customer && customer.discountPercent > 0 && (
                 <p className="text-xs text-brand-text/55 ml-1">Діє більша зі знижок: товару або клієнта ({customer.discountPercent}%).</p>
               )}
@@ -511,6 +504,21 @@ const SalesPage: React.FC = () => {
       </Card>
 
       <RefundDialog key={refundId ?? 'none'} sale={refundSale} onClose={() => setRefundId(null)} />
+
+      <Modal isOpen={newCustomer !== null} onClose={() => setNewCustomer(null)} title="Новий клієнт" className="max-w-lg">
+        {newCustomer !== null && (
+          <CustomerForm
+            prefill={prefillFromQuery(newCustomer)}
+            others={customers}
+            onCancel={() => setNewCustomer(null)}
+            onSave={c => {
+              addCustomer(c);
+              setCart(cur => ({ ...cur, customerId: c.id }));
+              setNewCustomer(null);
+            }}
+          />
+        )}
+      </Modal>
     </div>
   );
 };
