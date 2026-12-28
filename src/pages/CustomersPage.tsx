@@ -1,123 +1,24 @@
 import React, { useMemo, useState } from 'react';
-import { Edit2, Mail, Phone, Plus, Search, Store, Trash2, Truck, UserPlus, Users, Wallet, Repeat } from 'lucide-react';
+import { Cake, Edit2, Mail, Phone, Plus, Search, Store, Trash2, Truck, UserPlus, Users, Wallet, Repeat } from 'lucide-react';
 import type { Customer, PurchaseChannel } from '../types/store';
 import { useStore } from '../context/StoreContext';
 import Button from '../components/ui/Button';
-import Input from '../components/ui/Input';
 import Modal from '../components/ui/Modal';
 import { cn, formatCurrency } from '../lib/utils';
-import {
-  CHANNEL_LABEL, channelText, customerStats, draftToCustomer, formatPhone, normalizePhone, validateCustomer,
-  type CustomerDraft, type CustomerErrors,
-} from '../lib/customers';
+import { channelText, customerStats, formatPhone } from '../lib/customers';
+import CustomerForm from '../components/customers/CustomerForm';
+import BirthdaysTab from '../components/customers/BirthdaysTab';
+import BirthdayBadge from '../components/customers/BirthdayBadge';
+import { birthdayBadgeTitle, isBirthdayToday, todaysBirthdays } from '../lib/birthdays';
+import { useToday } from '../hooks/useToday';
 
 type SortKey = 'recent' | 'name' | 'spent' | 'orders';
 const SORT_LABEL: Record<SortKey, string> = { recent: 'Остання покупка', name: 'За ім’ям', spent: 'Сума покупок', orders: 'Кількість покупок' };
 const dateFmt = new Intl.DateTimeFormat('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const DAY = 86_400_000;
 
-const emptyDraft: CustomerDraft = { name: '', channel: 'offline', deliveryInfo: '', phone: '', email: '', discountPercent: '', note: '' };
 type ChannelFilter = 'all' | PurchaseChannel;
-
-const CustomerForm: React.FC<{ initial?: Customer; others: Customer[]; onSave: (c: Customer) => void; onCancel: () => void }> = ({
-  initial, others, onSave, onCancel,
-}) => {
-  const [draft, setDraft] = useState<CustomerDraft>(
-    initial
-      ? {
-          name: initial.name, channel: initial.channel, deliveryInfo: initial.deliveryInfo, phone: formatPhone(initial.phone), email: initial.email,
-          discountPercent: initial.discountPercent ? String(initial.discountPercent) : '', note: initial.note,
-        }
-      : emptyDraft
-  );
-  const [errors, setErrors] = useState<CustomerErrors>({});
-  const [submitted, setSubmitted] = useState(false);
-
-  const set = <K extends keyof CustomerDraft>(k: K, v: CustomerDraft[K]) => {
-    const next = { ...draft, [k]: v };
-    setDraft(next);
-    if (submitted) setErrors(validateCustomer(next, others));
-  };
-
-  const submit = (ev: React.SyntheticEvent<HTMLFormElement>) => {
-    ev.preventDefault();
-    setSubmitted(true);
-    const e = validateCustomer(draft, others);
-    setErrors(e);
-    if (Object.keys(e).length === 0) onSave(draftToCustomer(draft, initial));
-  };
-
-  return (
-    <form onSubmit={submit} noValidate className="space-y-4">
-      <Input label="Ім’я та прізвище *" value={draft.name} onChange={e => set('name', e.target.value)} error={errors.name} autoFocus />
-
-      <div className="space-y-1.5">
-        <span className="text-sm font-medium text-brand-text/80 ml-1">Формат покупки</span>
-        <div role="radiogroup" aria-label="Формат покупки" className="grid grid-cols-2 gap-2">
-          {(['offline', 'online'] as const).map(ch => {
-            const Icon = ch === 'offline' ? Store : Truck;
-            const active = draft.channel === ch;
-            return (
-              <button
-                key={ch}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => set('channel', ch)}
-                className={cn(
-                  'flex items-center gap-2 px-3 py-2.5 rounded-xl border text-sm transition-colors',
-                  active ? 'border-brand-accent-dark bg-brand-accent/10 ring-1 ring-brand-accent-dark font-semibold' : 'border-brand-accent/25 hover:bg-brand-accent/5'
-                )}
-              >
-                <Icon size={16} className="text-brand-accent-dark shrink-0" />
-                <span className="truncate">{CHANNEL_LABEL[ch]}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      {draft.channel === 'online' && (
-        <Input
-          label="Куди саме *"
-          placeholder="Місто, служба доставки / відділення або адреса"
-          value={draft.deliveryInfo}
-          onChange={e => set('deliveryInfo', e.target.value)}
-          error={errors.deliveryInfo}
-          autoFocus={!initial}
-        />
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <Input
-          label="Телефон *"
-          type="tel"
-          inputMode="tel"
-          placeholder="067 123 45 67"
-          value={draft.phone}
-          onChange={e => set('phone', e.target.value)}
-          onBlur={() => draft.phone && set('phone', formatPhone(normalizePhone(draft.phone)))}
-          error={errors.phone}
-        />
-        <Input label="Email" type="email" placeholder="необов’язково" value={draft.email} onChange={e => set('email', e.target.value)} error={errors.email} />
-      </div>
-      <Input label="Персональна знижка, %" type="number" min={0} max={100} placeholder="0" value={draft.discountPercent} onChange={e => set('discountPercent', e.target.value)} error={errors.discountPercent} />
-      <div className="space-y-1.5">
-        <label className="text-sm font-medium text-brand-text/80 ml-1">Нотатка</label>
-        <textarea
-          rows={3}
-          value={draft.note}
-          onChange={e => set('note', e.target.value)}
-          placeholder="Розміри, вподобання, побажання…"
-          className="w-full px-4 py-2.5 bg-white border border-brand-accent/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-accent/30 text-sm"
-        />
-      </div>
-      <div className="flex gap-3 pt-2">
-        <Button type="button" variant="secondary" className="flex-1" onClick={onCancel}>Скасувати</Button>
-        <Button type="submit" className="flex-1">Зберегти</Button>
-      </div>
-    </form>
-  );
-};
+type View = 'all' | 'birthdays';
 
 const CustomersPage: React.FC = () => {
   const { data, addCustomer, updateCustomer, deleteCustomer } = useStore();
@@ -127,6 +28,9 @@ const CustomersPage: React.FC = () => {
   const [editing, setEditing] = useState<Customer | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [now] = useState(() => Date.now());
+  const [view, setView] = useState<View>('all');
+  const today = useToday();
+  const birthdaysToday = useMemo(() => todaysBirthdays(data.customers, today).length, [data.customers, today]);
 
   const stats = useMemo(() => customerStats(data.sales), [data.sales]);
   const statOf = (id: string) => stats.get(id) ?? { orders: 0, spent: 0, lastPurchase: null };
@@ -190,6 +94,39 @@ const CustomersPage: React.FC = () => {
         </Button>
       </div>
 
+      <div role="tablist" aria-label="Розділи клієнтів" className="inline-flex rounded-full p-1 gap-0.5 border border-white/70 bg-[var(--color-glass)] backdrop-blur">
+        {([
+          ['all', 'Усі клієнти'],
+          ['birthdays', 'Дні народження'],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={view === id}
+            onClick={() => setView(id)}
+            className={cn(
+              'inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full transition-colors',
+              view === id ? 'bg-white text-brand-text shadow-sm' : 'text-brand-text/65 hover:text-brand-text hover:bg-brand-accent/12'
+            )}
+          >
+            {label}
+            {id === 'birthdays' && <BirthdayBadge count={birthdaysToday} title={birthdayBadgeTitle(birthdaysToday)} />}
+          </button>
+        ))}
+      </div>
+
+      {view === 'birthdays' ? (
+        <BirthdaysTab
+          customers={data.customers}
+          stats={stats}
+          today={today}
+          storeName={data.store?.name ?? ''}
+          greetingTemplate={data.store?.greetingTemplate}
+          onEdit={c => open(c)}
+        />
+      ) : (
+      <>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { icon: <Users size={15} />, label: 'Усього клієнтів', value: String(data.customers.length), hint: `${summary.buyers} з покупками` },
@@ -260,6 +197,11 @@ const CustomersPage: React.FC = () => {
                       <td className="py-3 px-4">
                         <div className="font-semibold text-brand-text">
                           {c.name}
+                          {isBirthdayToday(c, today) && (
+                            <span title="Сьогодні день народження" className="inline-flex align-[-2px] ml-1.5 text-brand-wine-ink">
+                              <Cake size={15} aria-label="Сьогодні день народження" />
+                            </span>
+                          )}
                           {c.discountPercent > 0 && <span className="ml-2 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-status-powder/50">−{c.discountPercent}%</span>}
                         </div>
                         {c.note && <div className="text-xs text-brand-text/50 truncate max-w-[16rem]">{c.note}</div>}
@@ -308,6 +250,9 @@ const CustomersPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      </>
+      )}
 
       <Modal isOpen={formOpen} onClose={close} title={editing ? 'Редагувати клієнта' : 'Новий клієнт'} className="max-w-lg">
         <CustomerForm

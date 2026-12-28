@@ -22,16 +22,27 @@ export function createDemoStore(): StoreProfile {
 /** Builds fresh demo customers (new ids every call). */
 export function createDemoCustomers(): Customer[] {
   const now = Date.now();
-  const c = (name: string, phone: string, email: string, discountPercent: number, note: string, daysAgo: number, deliveryInfo = ''): Customer => ({
+  const c = (name: string, phone: string, email: string, discountPercent: number, note: string, daysAgo: number, deliveryInfo = '', birthday?: string): Customer => ({
     id: generateId(), name, phone, email, discountPercent, note, createdAt: now - daysAgo * 86_400_000,
-    channel: deliveryInfo ? 'online' : 'offline', deliveryInfo,
+    channel: deliveryInfo ? 'online' : 'offline', deliveryInfo, ...(birthday ? { birthday } : {}),
   });
+  /** Birthday `inDays` days from today, so the demo always has someone to congratulate. */
+  const bd = (inDays: number, year?: number) => {
+    const d = new Date(now);
+    d.setDate(d.getDate() + inDays);
+    const p = (n: number) => String(n).padStart(2, '0');
+    // 29 February needs a leap birth year.
+    const y = year !== undefined && d.getMonth() === 1 && d.getDate() === 29 ? year - (year % 4) : year;
+    return `${y === undefined ? '--' : `${y}-`}${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  };
   return [
-    c('Олена Коваль', '+380671234567', 'olena.koval@gmail.com', 5, 'Постійна клієнтка, взуття 38', 58),
-    c('Андрій Шевчук', '+380501112233', '', 0, '', 45, 'Львів, Нова пошта №12'),
-    c('Марія Бондар', '+380937654321', 'maria.b@ukr.net', 10, 'VIP, повідомляти про нові колекції', 40),
-    c('Ігор Мельник', '+380661234000', '', 0, 'Розмір одягу L', 20, 'Одеса, Укрпошта 65000, вул. Дерибасівська, 10'),
-    c('Софія Ткаченко', '+380981230099', 'sofia.t@gmail.com', 0, '', 3, 'Харків, Meest, відділення 7'),
+    c('Олена Коваль', '+380671234567', 'olena.koval@gmail.com', 5, 'Постійна клієнтка, взуття 38', 58, '', bd(0, 1991)),
+    c('Андрій Шевчук', '+380501112233', '', 0, '', 45, 'Львів, Нова пошта №12', bd(1, 1987)),
+    c('Марія Бондар', '+380937654321', 'maria.b@ukr.net', 10, 'VIP, повідомляти про нові колекції', 40, '', bd(0)),
+    c('Ігор Мельник', '+380661234000', '', 0, 'Розмір одягу L', 20, 'Одеса, Укрпошта 65000, вул. Дерибасівська, 10', bd(3, 1979)),
+    c('Софія Ткаченко', '+380981230099', 'sofia.t@gmail.com', 0, '', 3, 'Харків, Meest, відділення 7', bd(6)),
+    c('Тарас Литвин', '+380631115577', '', 0, 'Любить класичні сорочки', 30, '', bd(12, 1995)),
+    c('Ірина Савчук', '+380955550101', '', 0, '', 12),
   ];
 }
 

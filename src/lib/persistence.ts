@@ -1,6 +1,7 @@
 import type { AppData, Customer, Product, Sale, StoreProfile, UserAccount } from '../types/store';
 import { normalizeProduct } from './inventory';
 import { toSessionUser } from './auth';
+import { birthdayToString, parseBirthday } from './birthdays';
 
 export const STORAGE_KEY = 'crm_pos_data';
 
@@ -64,6 +65,12 @@ function dedupeBarcodes(products: Product[]): Product[] {
   }));
 }
 
+/** Only a valid birthday is kept (broken values are dropped, the customer stays). */
+function birthdayField(raw: unknown): { birthday?: string } {
+  const b = parseBirthday(raw);
+  return b ? { birthday: birthdayToString(b) } : {};
+}
+
 /** Customers saved by older versions have no channel → treated as in-store buyers. */
 function normalizeCustomer(c: Partial<Customer> & { id: string; name: string }): Customer {
   const deliveryInfo = typeof c.deliveryInfo === 'string' ? c.deliveryInfo : '';
@@ -78,6 +85,7 @@ function normalizeCustomer(c: Partial<Customer> & { id: string; name: string }):
     email: typeof c.email === 'string' ? c.email : '',
     discountPercent: Number.isFinite(Number(c.discountPercent)) ? Math.min(100, Math.max(0, Number(c.discountPercent))) : 0,
     note: typeof c.note === 'string' ? c.note : '',
+    ...birthdayField(c.birthday),
     createdAt: Number.isFinite(Number(c.createdAt)) ? Number(c.createdAt) : Date.now(),
   };
 }

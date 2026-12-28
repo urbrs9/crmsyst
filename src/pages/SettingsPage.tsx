@@ -9,6 +9,7 @@ import { Saved, Section } from '../components/settings/Section';
 import SecuritySection from '../components/settings/SecuritySection';
 import BackupSection from '../components/settings/BackupSection';
 import AppUpdateSection from '../components/settings/AppUpdateSection';
+import { DEFAULT_GREETING } from '../lib/birthdays';
 import { CURRENCIES, InsecureContextError, MAX_LOGIN_ATTEMPTS, normalizeLogin, validateLogin, validatePassword, verifyPassword } from '../lib/auth';
 
 const num = (s: string) => Number(s.replace(',', '.'));
@@ -18,7 +19,7 @@ const num = (s: string) => Number(s.replace(',', '.'));
 const StoreSection: React.FC = () => {
   const { data, updateStore } = useStore();
   const s = data.store!;
-  const [f, setF] = useState({ name: s.name, city: s.city, address: s.address, currency: s.currency, taxRate: String(s.taxRate), commissionRate: String(s.commissionRate) });
+  const [f, setF] = useState({ name: s.name, city: s.city, address: s.address, currency: s.currency, taxRate: String(s.taxRate), commissionRate: String(s.commissionRate), greetingTemplate: s.greetingTemplate?.trim() ? s.greetingTemplate : DEFAULT_GREETING });
   const [errors, setErrors] = useState<Partial<Record<keyof typeof f, string>>>({});
   const [saved, setSaved] = useState(false);
   const set = (k: keyof typeof f, v: string) => {
@@ -35,7 +36,10 @@ const StoreSection: React.FC = () => {
     if (!(num(f.commissionRate) >= 0 && num(f.commissionRate) <= 20)) e.commissionRate = 'Від 0 до 20%';
     setErrors(e);
     if (Object.keys(e).length) return;
-    updateStore({ name: f.name.trim(), city: f.city.trim(), address: f.address.trim(), currency: f.currency, taxRate: num(f.taxRate), commissionRate: num(f.commissionRate) });
+    updateStore({ name: f.name.trim(), city: f.city.trim(), address: f.address.trim(), currency: f.currency, taxRate: num(f.taxRate), commissionRate: num(f.commissionRate),
+      // The default text isn't stored, so a later improvement of the default reaches this store too.
+      greetingTemplate: f.greetingTemplate.trim() && f.greetingTemplate.trim() !== DEFAULT_GREETING ? f.greetingTemplate.trim() : undefined,
+    });
     setSaved(true);
   };
 
@@ -58,6 +62,23 @@ const StoreSection: React.FC = () => {
           <Input label="Комісія еквайрингу, %" type="number" min={0} max={20} step="0.1" value={f.commissionRate} onChange={e => set('commissionRate', e.target.value)} error={errors.commissionRate} />
         </div>
         <p className="text-xs text-brand-text/50">Комісія еквайрингу віднімається від безготівкових продажів у розрахунку чистого прибутку на дашборді.</p>
+        <div className="space-y-1.5">
+          <label htmlFor="set-greeting" className="block text-[13px] font-semibold text-brand-text/75 ml-1">Привітання з днем народження</label>
+          <textarea
+            id="set-greeting"
+            rows={3}
+            value={f.greetingTemplate}
+            onChange={e => set('greetingTemplate', e.target.value)}
+            aria-describedby="set-greeting-hint"
+            className="w-full px-4 py-2.5 bg-white border border-brand-accent/30 rounded-xl text-sm"
+          />
+          <div id="set-greeting-hint" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-brand-text/50 ml-1">
+            <span>Кнопка «Привітати» в розділі «Клієнти → Дні народження» копіює цей текст. {'{ім’я}'} — ім’я клієнта, {'{магазин}'} — назва магазину.</span>
+            {f.greetingTemplate.trim() !== DEFAULT_GREETING && (
+              <button type="button" onClick={() => set('greetingTemplate', DEFAULT_GREETING)} className="font-semibold text-brand-wine-ink hover:underline">Повернути стандартний текст</button>
+            )}
+          </div>
+        </div>
         <div className="flex items-center gap-3">
           <Button type="submit">Зберегти</Button>
           <Saved show={saved} />

@@ -42,6 +42,8 @@ export interface StoreProfile {
   taxRate: number;
   /** Payment-acquiring commission for non-cash payments, % (used for net profit). */
   commissionRate: number;
+  /** Birthday greeting copied by «Привітати»; placeholders {ім’я}, {повне ім’я}, {магазин}. Empty = default text. */
+  greetingTemplate?: string;
 }
 
 export type Category = 'Одяг' | 'Взуття' | 'Аксесуари';
@@ -84,6 +86,8 @@ export interface Customer {
   /** Personal discount, % (informational until POS applies it). */
   discountPercent: number;
   note: string;
+  /** "YYYY-MM-DD", or "--MM-DD" when the year is unknown (see lib/birthdays.ts). */
+  birthday?: string;
   createdAt: number;
 }
 

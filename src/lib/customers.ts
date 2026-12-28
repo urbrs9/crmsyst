@@ -1,5 +1,6 @@
 import type { Customer, PurchaseChannel, Sale } from '../types/store';
 import { generateId } from './utils';
+import { fieldsToBirthday, parseBirthday, validateBirthdayFields } from './birthdays';
 
 /** Normalises Ukrainian phone input to +380XXXXXXXXX; other formats are kept as "+digits". */
 export function normalizePhone(raw: string): string {
@@ -26,6 +27,23 @@ export interface CustomerDraft {
   email: string;
   discountPercent: string;
   note: string;
+  /** Birthday fields: day 1–31, month 1–12, year (optional) — empty strings = not set. */
+  bdDay: string;
+  bdMonth: string;
+  bdYear: string;
+}
+
+export const emptyCustomerDraft = (): CustomerDraft => ({
+  name: '', channel: 'offline', deliveryInfo: '', phone: '', email: '', discountPercent: '', note: '', bdDay: '', bdMonth: '', bdYear: '',
+});
+
+export function customerToDraft(c: Customer): CustomerDraft {
+  const b = parseBirthday(c.birthday);
+  return {
+    name: c.name, channel: c.channel, deliveryInfo: c.deliveryInfo, phone: formatPhone(c.phone), email: c.email,
+    discountPercent: c.discountPercent ? String(c.discountPercent) : '', note: c.note,
+    bdDay: b ? String(b.day) : '', bdMonth: b ? String(b.month) : '', bdYear: b?.year !== undefined ? String(b.year) : '',
+  };
 }
 
 export const CHANNEL_LABEL: Record<PurchaseChannel, string> = {
@@ -37,9 +55,9 @@ export const CHANNEL_LABEL: Record<PurchaseChannel, string> = {
 export const channelText = (c: Pick<Customer, 'channel' | 'deliveryInfo'>) =>
   c.channel === 'online' ? `Онлайн: ${c.deliveryInfo || 'адресу не вказано'}` : 'У магазині';
 
-export type CustomerErrors = Partial<Record<keyof CustomerDraft, string>>;
+export type CustomerErrors = Partial<Record<keyof CustomerDraft | 'birthday', string>>;
 
-export function validateCustomer(d: CustomerDraft, others: Customer[]): CustomerErrors {
+export function validateCustomer(d: CustomerDraft, others: Customer[], now = Date.now()): CustomerErrors {
   const e: CustomerErrors = {};
   if (d.name.trim().length < 2) e.name = 'Вкажіть ім’я (щонайменше 2 символи)';
   if (d.channel === 'online') {
@@ -54,6 +72,8 @@ export function validateCustomer(d: CustomerDraft, others: Customer[]): Customer
   if (d.email.trim() && !EMAIL_RE.test(d.email.trim())) e.email = 'Некоректний email';
   const disc = Number(d.discountPercent.replace(',', '.') || 0);
   if (!Number.isFinite(disc) || disc < 0 || disc > 100) e.discountPercent = 'Від 0 до 100%';
+  const bd = validateBirthdayFields(d.bdDay, d.bdMonth, d.bdYear, now);
+  if (bd) e.birthday = bd;
   return e;
 }
 
@@ -69,6 +89,7 @@ export function draftToCustomer(d: CustomerDraft, base?: Customer): Customer {
     email: d.email.trim().toLowerCase(),
     discountPercent: Math.min(100, Math.max(0, Number(d.discountPercent.replace(',', '.') || 0) || 0)),
     note: d.note.trim(),
+    birthday: fieldsToBirthday(d.bdDay, d.bdMonth, d.bdYear),
   };
 }
 

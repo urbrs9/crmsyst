@@ -5,7 +5,8 @@ import { loadLabelDesign, type LabelDesign } from './labelDesign';
 
 export const BACKUP_FORMAT = 'crm-pos-backup';
 export const ENCRYPTED_FORMAT = 'crm-pos-backup-encrypted';
-export const BACKUP_VERSION = 1;
+/** 2: birthdays, payment parts, gift certificates, subcategories. Older apps refuse v2 files instead of silently dropping that data. */
+export const BACKUP_VERSION = 2;
 /** Larger files are refused before parsing (photos in base64 are the usual bulk). */
 export const MAX_BACKUP_BYTES = 60 * 1024 * 1024;
 export const BACKUP_PASSWORD_MIN = 8;

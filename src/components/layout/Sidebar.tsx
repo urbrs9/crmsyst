@@ -1,8 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useStore } from '../../context/StoreContext';
 import { initials } from '../../lib/auth';
+import BirthdayBadge from '../customers/BirthdayBadge';
+import { birthdayBadgeTitle, todaysBirthdays } from '../../lib/birthdays';
+import { useToday } from '../../hooks/useToday';
 import { NAV, groupContains, loadUiPrefs, saveUiPrefs, type NavGroup, type NavLeaf, type TabId } from '../../lib/navigation';
 
 interface SidebarProps {
@@ -73,6 +76,10 @@ const Flyout: React.FC<{
 const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
   const { data, logout } = useStore();
   const [prefs] = useState(loadUiPrefs);
+  const today = useToday();
+  const birthdays = useMemo(() => todaysBirthdays(data.customers, today).length, [data.customers, today]);
+  /** Counter shown next to a menu item (only «Клієнти» has one: today's birthdays). */
+  const badgeOf = (id: TabId) => (id === 'customers' ? birthdays : 0);
   // Narrow screens start collapsed (icons only) unless the user chose otherwise before.
   const [isCollapsed, setIsCollapsed] = useState(() => prefs.sidebarCollapsed ?? (typeof window !== 'undefined' && window.innerWidth < 1024));
   const [folded, setFolded] = useState<string[]>(prefs.foldedGroups);
@@ -107,11 +114,13 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
 
   const renderLeaf = (item: NavLeaf, nested = false) => {
     const active = activeTab === item.id;
+    const badge = badgeOf(item.id);
+    const badgeTitle = badge ? birthdayBadgeTitle(badge) : undefined;
     return (
       <button
         key={item.id}
         type="button"
-        title={isCollapsed ? item.label : undefined}
+        title={isCollapsed ? (badgeTitle ? `${item.label}. ${badgeTitle}` : item.label) : badgeTitle}
         aria-current={active ? 'page' : undefined}
         onClick={() => pick(item.id)}
         className={cn(
@@ -120,8 +129,12 @@ const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
           active ? NAV_ACTIVE : NAV_IDLE
         )}
       >
-        <item.icon size={nested ? 17 : 20} strokeWidth={active ? 2.2 : 1.8} className={cn('shrink-0', active ? ICON_ACTIVE : ICON_IDLE)} />
+        <span className="relative shrink-0 flex">
+          <item.icon size={nested ? 17 : 20} strokeWidth={active ? 2.2 : 1.8} className={cn('shrink-0', active ? ICON_ACTIVE : ICON_IDLE)} />
+          {isCollapsed && <BirthdayBadge dot count={badge} className="-top-2 -right-2.5" />}
+        </span>
         {!isCollapsed && <span className={cn('truncate', !nested && 'font-medium text-sm')}>{item.label}</span>}
+        {!isCollapsed && <BirthdayBadge count={badge} className="ml-auto" />}
       </button>
     );
   };
