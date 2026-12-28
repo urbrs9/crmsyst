@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import type { AppData, Customer, PaymentType, Product, Sale, StoreProfile, UserAccount } from '../types/store';
+import type { AppData, Customer, PaymentPart, Product, Sale, StoreProfile, UserAccount } from '../types/store';
 import { DEMO_PASSWORD, createDemoCatalog, createDemoWorkspace, generateDemoSales } from '../lib/demoData';
 import { STORAGE_KEY, createEmptyData, parseStoredData } from '../lib/persistence';
 import { hashPassword, hashRecoveryKey, normalizeLogin, toSessionUser, verifyPassword } from '../lib/auth';
@@ -83,7 +83,8 @@ interface StoreContextType {
   deleteCustomer: (id: string) => void;
   /* ---- sales (POS integration point) ---- */
   /** Records a sale. `soldAt` lets past sales be entered (defaults to now; future times are refused). */
-  addSale: (lines: NewSaleLine[], paymentType: PaymentType, customerId?: string, soldAt?: number) => SaleResult;
+  /** `payments` must add up to the sale total (see lib/payments.ts). */
+  addSale: (lines: NewSaleLine[], payments: PaymentPart[], customerId?: string, soldAt?: number) => SaleResult;
   refundSale: (saleId: string, lines?: RefundLine[]) => { ok: boolean; error?: string };
   /** Set when the last save to disk failed. */
   storageError: string | null;
@@ -373,17 +374,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   // Validation runs on the latest rendered data so the caller gets an immediate result;
   // the state update re-applies the same pure function to `prev` to stay correct under batching.
   const addSale = useCallback(
-    (lines: NewSaleLine[], paymentType: PaymentType, customerId?: string, soldAt?: number): SaleResult => {
+    (lines: NewSaleLine[], payments: PaymentPart[], customerId?: string, soldAt?: number): SaleResult => {
       const now = Date.now();
       if (soldAt !== undefined && (!Number.isFinite(soldAt) || soldAt > now + 60_000)) {
         return { ok: false, error: 'Дата продажу не може бути в майбутньому' };
       }
       const ts = soldAt ?? now;
-      const check = applySale(data, lines, paymentType, ts, customerId);
+      const check = applySale(data, lines, payments, ts, customerId);
       if (!check.ok) return check;
       setData(prev => {
-        const r = applySale(prev, lines, paymentType, ts, customerId);
-        return r.ok ? { ...r.data, sales: [...prev.sales, { ...r.sale, id: check.sale.id, orderNumber: check.sale.orderNumber }] } : prev;
+        const r = applySale(prev, lines, payments, ts, customerId, { id: check.sale.id, orderNumber: check.sale.orderNumber });
+        return r.ok ? r.data : prev;
       });
       return { ok: true, sale: check.sale };
     },

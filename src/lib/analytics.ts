@@ -1,4 +1,5 @@
 import type { Category, Product, ProductVariant, Sale } from '../types/store';
+import { commissionableShare } from './payments';
 import { CATEGORIES, NO_SUBCATEGORY, SUBCATEGORIES, getStockStatus, getTotalStock, productPricing, subcategoryLabel } from './inventory';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -70,7 +71,9 @@ export function toEvents(sales: Sale[], productsById: Map<string, Product>, comm
   for (const sale of sales) {
     const ts = fin(sale.timestamp);
     const refundTs = Math.max(ts, fin(sale.refundedAt) || ts);
-    const commissionable = sale.paymentType !== 'cash';
+    // Card and QR parts carry the acquiring commission; cash and certificates don't.
+    const commissionShare = commissionableShare(sale);
+    const commissionable = commissionShare > 0;
     for (const it of sale.items ?? []) {
       const qty = Math.max(0, fin(it.quantity));
       if (qty === 0) continue;
@@ -90,7 +93,7 @@ export function toEvents(sales: Sale[], productsById: Map<string, Product>, comm
       const revenue = unitPaid * qty;
       events.push({
         ...base, ts, kind: 'sale', revenue, discount: (price - unitPaid) * qty, cogs: unitCost * qty, units: qty,
-        commission: commissionable ? revenue * rate : 0,
+        commission: commissionable ? revenue * rate * commissionShare : 0,
       });
       const refundedQty =
         sale.status === 'refunded' ? qty : sale.status === 'partial_refund' ? Math.min(qty, Math.max(0, fin(it.refundedQuantity))) : 0;
@@ -98,7 +101,7 @@ export function toEvents(sales: Sale[], productsById: Map<string, Product>, comm
         const refund = unitPaid * refundedQty;
         events.push({
           ...base, ts: refundTs, kind: 'refund', revenue: -refund, discount: 0, cogs: -unitCost * refundedQty, units: -refundedQty,
-          commission: commissionable ? -refund * rate : 0,
+          commission: commissionable ? -refund * rate * commissionShare : 0,
         });
       }
     }

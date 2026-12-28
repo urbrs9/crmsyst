@@ -44,6 +44,8 @@ export interface StoreProfile {
   commissionRate: number;
   /** Birthday greeting copied by «Привітати»; placeholders {ім’я}, {повне ім’я}, {магазин}. Empty = default text. */
   greetingTemplate?: string;
+  /** Image of the shop's payment QR code (data URL), shown to the buyer for «Переказ за QR-кодом». */
+  paymentQr?: string;
 }
 
 export type Category = 'Одяг' | 'Взуття' | 'Аксесуари';
@@ -94,7 +96,18 @@ export interface Customer {
 }
 
 export type SaleStatus = 'completed' | 'refunded' | 'partial_refund';
-export type PaymentType = 'cash' | 'card' | 'mixed';
+/** Ways a part of a sale can be paid. */
+export type PaymentMethod = 'cash' | 'card' | 'qr' | 'certificate';
+/** Summary type of a sale: the single method used, or 'mixed' (several; old sales may have 'mixed' without a split). */
+export type PaymentType = PaymentMethod | 'mixed';
+
+export interface PaymentPart {
+  method: PaymentMethod;
+  /** Amount applied to this sale (for a certificate: at most its face value). */
+  amount: number;
+  /** Gift certificate used for this part. */
+  certificateId?: string;
+}
 
 export interface SaleItem {
   productId: string;
@@ -118,6 +131,8 @@ export interface Sale {
   items: SaleItem[];
   totalAmount: number;
   paymentType: PaymentType;
+  /** How the sale was paid; parts add up to totalAmount. Absent in sales saved by older versions. */
+  payments?: PaymentPart[];
   /** User who made the sale (the signed-in account). */
   userId?: string;
   /** Linked customer, if any. */

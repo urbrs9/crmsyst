@@ -2,6 +2,7 @@ import type { AppData, Customer, Product, Sale, StoreProfile, UserAccount } from
 import { normalizeProduct } from './inventory';
 import { toSessionUser } from './auth';
 import { birthdayToString, parseBirthday } from './birthdays';
+import { normalizePayments, paymentTypeOf } from './payments';
 
 export const STORAGE_KEY = 'crm_pos_data';
 
@@ -65,6 +66,25 @@ function dedupeBarcodes(products: Product[]): Product[] {
   }));
 }
 
+/** Valid payment parts and a known payment type (unknown → derived from the parts, else cash). */
+function salePaymentFields(s: Sale): Pick<Sale, 'paymentType' | 'payments'> {
+  const payments = normalizePayments(s.payments);
+  const known = ['cash', 'card', 'qr', 'certificate', 'mixed'].includes(s.paymentType as string);
+  return { paymentType: payments ? paymentTypeOf(payments) : known ? s.paymentType : 'cash', payments };
+}
+
+/** Store profile: optional settings are kept only when well-formed. */
+function normalizeStore(raw: unknown): StoreProfile | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = raw as StoreProfile;
+  const { greetingTemplate, paymentQr, ...rest } = s;
+  return {
+    ...rest,
+    ...(typeof greetingTemplate === 'string' && greetingTemplate.trim() ? { greetingTemplate } : {}),
+    ...(typeof paymentQr === 'string' && /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/.test(paymentQr) ? { paymentQr } : {}),
+  };
+}
+
 /** Only a valid birthday is kept (broken values are dropped, the customer stays). */
 function birthdayField(raw: unknown): { birthday?: string } {
   const b = parseBirthday(raw);
@@ -97,7 +117,7 @@ export function parseStoredData(raw: string | null): AppData {
   try {
     const parsed = JSON.parse(raw) as Record<string, unknown>;
     if (!parsed || typeof parsed !== 'object') return fallback;
-    const store = parsed.store && typeof parsed.store === 'object' ? (parsed.store as StoreProfile) : null;
+    const store = normalizeStore(parsed.store);
     const user = store ? migrateUser(parsed) : null;
     const session = parsed.currentUser as { id?: string } | null;
     const customers = Array.isArray(parsed.customers)
@@ -111,6 +131,7 @@ export function parseStoredData(raw: string | null): AppData {
           .filter(s => s && Array.isArray(s.items) && Number.isFinite(Number(s.timestamp)))
           .map(({ cashierId, ...s }) => ({
             ...s,
+            ...salePaymentFields(s),
             userId: s.userId ?? cashierId,
             customerId: s.customerId && customerIds.has(s.customerId) ? s.customerId : undefined,
           }))

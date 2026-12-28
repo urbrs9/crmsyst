@@ -1,4 +1,4 @@
-import type { Customer, PaymentType, Product, ProductVariant, Sale } from '../types/store';
+import type { Customer, PaymentMethod, PaymentPart, Product, ProductVariant, Sale } from '../types/store';
 import { findByBarcode, normalizeBarcode } from './barcode';
 import { lineDiscount } from './sales';
 
@@ -12,27 +12,71 @@ export interface CartLine {
   quantity: number;
 }
 
+/** One payment method for the whole sale, or a combined payment split into parts. */
+export type PaymentMode = 'cash' | 'card' | 'qr' | 'combined';
+
+/** A part of a combined payment as typed in the form. */
+export interface DraftPart {
+  id: string;
+  method: PaymentMethod;
+  /** Text of the amount input. */
+  amount: string;
+  /** Certificate number typed for a «Сертифікат» part. */
+  certificateNo?: string;
+}
+
 export interface CartDraft {
   lines: CartLine[];
   customerId: string;
-  paymentType: PaymentType;
+  payment: PaymentMode;
+  parts: DraftPart[];
 }
 
 const CART_KEY = 'crm_sale_draft';
-export const emptyCart = (): CartDraft => ({ lines: [], customerId: '', paymentType: 'cash' });
+let partSeq = 0;
+export const newPart = (method: PaymentMethod, amount = ''): DraftPart => ({ id: `p${Date.now().toString(36)}${(partSeq++).toString(36)}`, method, amount });
+export const defaultParts = (): DraftPart[] => [newPart('cash'), newPart('card')];
+export const emptyCart = (payment: PaymentMode = 'cash'): CartDraft => ({ lines: [], customerId: '', payment, parts: defaultParts() });
+
+export const parseAmount = (s: string) => {
+  const n = Number(s.replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+};
+
+/** Payment parts for the sale from the form (single mode → the whole total in one part). */
+export function draftPayments(c: Pick<CartDraft, 'payment' | 'parts'>, total: number): PaymentPart[] {
+  if (c.payment !== 'combined') return [{ method: c.payment, amount: total }];
+  return c.parts.map(p => ({ method: p.method, amount: parseAmount(p.amount) || 0 }));
+}
+
+/** Money methods a combined part can use (certificate parts have their own row). */
+export const PART_METHODS: PaymentMethod[] = ['cash', 'card', 'qr'];
+
+/** Amount still to distribute among the combined parts, in cents (negative = more than due). */
+export function remainingCents(parts: DraftPart[], total: number, amountOf: (p: DraftPart) => number = p => parseAmount(p.amount) || 0) {
+  return Math.round(total * 100) - parts.reduce((acc, p) => acc + Math.round((amountOf(p) || 0) * 100), 0);
+}
+
+const isMode = (v: unknown): v is PaymentMode => v === 'cash' || v === 'card' || v === 'qr' || v === 'combined';
+const isMethod = (v: unknown): v is PaymentMethod => v === 'cash' || v === 'card' || v === 'qr' || v === 'certificate';
 
 /** Session storage: survives switching sections and the lock screen, not closing the browser. */
 export function loadCart(): CartDraft {
   try {
     const raw = JSON.parse(sessionStorage.getItem(CART_KEY) ?? 'null') as Partial<CartDraft> | null;
     if (!raw || typeof raw !== 'object') return emptyCart();
+    const old = raw as { paymentType?: string };
     const lines = Array.isArray(raw.lines)
       ? raw.lines.filter(l => l && typeof l.productId === 'string' && typeof l.variantId === 'string' && Number(l.quantity) > 0)
       : [];
     return {
       lines: lines.map(l => ({ productId: l.productId, variantId: l.variantId, quantity: Math.floor(Number(l.quantity)) })),
       customerId: typeof raw.customerId === 'string' ? raw.customerId : '',
-      paymentType: raw.paymentType === 'card' || raw.paymentType === 'mixed' ? raw.paymentType : 'cash',
+      // Drafts of an older version kept `paymentType`; its 'mixed' is today's combined payment.
+      payment: isMode(raw.payment) ? raw.payment : old.paymentType === 'card' ? 'card' : old.paymentType === 'mixed' ? 'combined' : 'cash',
+      parts: Array.isArray(raw.parts) && raw.parts.length
+        ? raw.parts.filter(p => p && isMethod(p.method)).map(p => ({ ...newPart(p.method, typeof p.amount === 'string' ? p.amount : ''), ...(typeof p.certificateNo === 'string' ? { certificateNo: p.certificateNo } : {}) }))
+        : defaultParts(),
     };
   } catch {
     return emptyCart();

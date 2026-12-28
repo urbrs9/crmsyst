@@ -9,6 +9,7 @@ import { Saved, Section } from '../components/settings/Section';
 import SecuritySection from '../components/settings/SecuritySection';
 import BackupSection from '../components/settings/BackupSection';
 import AppUpdateSection from '../components/settings/AppUpdateSection';
+import PaymentSection from '../components/settings/PaymentSection';
 import { DEFAULT_GREETING } from '../lib/birthdays';
 import { CURRENCIES, InsecureContextError, MAX_LOGIN_ATTEMPTS, normalizeLogin, validateLogin, validatePassword, verifyPassword } from '../lib/auth';
 
@@ -61,7 +62,7 @@ const StoreSection: React.FC = () => {
           <Input label="Ставка ПДВ, %" type="number" min={0} max={100} value={f.taxRate} onChange={e => set('taxRate', e.target.value)} error={errors.taxRate} />
           <Input label="Комісія еквайрингу, %" type="number" min={0} max={20} step="0.1" value={f.commissionRate} onChange={e => set('commissionRate', e.target.value)} error={errors.commissionRate} />
         </div>
-        <p className="text-xs text-brand-text/50">Комісія еквайрингу віднімається від безготівкових продажів у розрахунку чистого прибутку на дашборді.</p>
+        <p className="text-xs text-brand-text/50">Комісія еквайрингу віднімається від оплат карткою та за QR-кодом у розрахунку чистого прибутку на дашборді (готівка й сертифікати — без комісії).</p>
         <div className="space-y-1.5">
           <label htmlFor="set-greeting" className="block text-[13px] font-semibold text-brand-text/75 ml-1">Привітання з днем народження</label>
           <textarea
@@ -252,6 +253,7 @@ const SettingsPage: React.FC = () => (
       <p className="text-sm text-brand-text/50">Магазин, обліковий запис і дані</p>
     </div>
     <StoreSection />
+    <PaymentSection />
     <AccountSection />
     <SecuritySection />
     <BackupSection />

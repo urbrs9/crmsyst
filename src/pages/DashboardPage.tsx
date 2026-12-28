@@ -5,6 +5,9 @@ import { Card, Delta, Empty, Kpi, Segmented, ShareBar } from '../components/dash
 import Button from '../components/ui/Button';
 import { useAnalyticsBase } from '../hooks/useAnalytics';
 import { cn, formatCurrency } from '../lib/utils';
+import PaymentTotals from '../components/sales/PaymentTotals';
+import { paymentBreakdown } from '../lib/payments';
+import { saleNetTotal } from '../lib/cart';
 import { LOW_MARGIN_THRESHOLD, NO_SUBCATEGORY, type InventoryPreset } from '../lib/inventory';
 import type { TabId } from '../lib/navigation';
 import {
@@ -58,6 +61,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const prevRange = useMemo(() => previousRange(period, range, now), [period, range, now]);
   const periodEvents = useMemo(() => eventsIn(events, range), [events, range]);
   const summary = useMemo(() => summarize(periodEvents), [periodEvents]);
+  const methodTotals = useMemo(() => paymentBreakdown(sales, range.start, range.end, s => s.totalAmount - saleNetTotal(s)), [sales, range]);
   const clothing = useMemo(() => subcategoryBreakdown(periodEvents, 'Одяг'), [periodEvents]);
   const clothingMax = Math.max(1, ...clothing.map(r => r.revenue));
   const prev = useMemo(() => (prevRange ? summarize(eventsIn(events, prevRange)) : null), [events, prevRange]);
@@ -254,6 +258,10 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card title="Оплати" subtitle={`Отримано мінус повернення · ${PERIOD_LABEL[period].toLowerCase()}`} icon={<Wallet size={18} className="text-brand-accent-dark" />}>
+          <PaymentTotals breakdown={methodTotals} />
+        </Card>
+
         <Card title="Одяг за підкатегоріями" subtitle={`Виручка · ${PERIOD_LABEL[period].toLowerCase()}`} icon={<Shirt size={18} className="text-brand-accent-dark" />}>
           {clothing.every(r => r.units === 0 && r.revenue === 0) ? (
             <Empty>Одяг за цей період не продавався</Empty>

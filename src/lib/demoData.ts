@@ -162,6 +162,17 @@ function mulberry32(seed: number) {
   };
 }
 
+/** Mostly card, then cash and QR transfers; some sales split between cash and card. */
+function demoPayment(roll: number, split: number, total: number): Pick<Sale, 'paymentType' | 'payments'> {
+  const one = (method: 'cash' | 'card' | 'qr') => ({ paymentType: method, payments: [{ method, amount: total }] });
+  if (roll < 0.55) return one('card');
+  if (roll < 0.77) return one('cash');
+  if (roll < 0.9) return one('qr');
+  const cash = Math.max(100, Math.min(total - 100, Math.round((total * (0.3 + split * 0.4)) / 100) * 100));
+  if (cash <= 0 || cash >= total) return one('card');
+  return { paymentType: 'mixed', payments: [{ method: 'cash', amount: cash }, { method: 'card', amount: Math.round((total - cash) * 100) / 100 }] };
+}
+
 /** Relative demand per weekday, index 0 = Sunday. */
 const WEEKDAY_DEMAND = [1.3, 0.75, 0.85, 0.9, 1.0, 1.2, 1.55];
 
@@ -240,7 +251,7 @@ export function generateDemoSales(
         id: generateId(),
         items,
         totalAmount,
-        paymentType: rnd() < 0.65 ? 'card' : rnd() < 0.85 ? 'cash' : 'mixed',
+        ...demoPayment(rnd(), rnd(), totalAmount),
         userId,
         customerId: pickCustomer(),
         timestamp: Math.round(ts),

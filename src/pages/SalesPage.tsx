@@ -1,25 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, History, Minus, PackageOpen, Plus, ReceiptText, RotateCcw, Search, ShoppingBag, Trash2, X } from 'lucide-react';
-import type { PaymentType, Product, Sale } from '../types/store';
+import type { Product, Sale } from '../types/store';
 import { useStore } from '../context/StoreContext';
 import { Card, Empty, Segmented } from '../components/dashboard/widgets';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { cn, formatCurrency } from '../lib/utils';
 import {
-  addToCart, cartRows, emptyCart, fromLocalInput, loadCart, saleNetTotal, saleSummary, saveCart, toLocalInput,
+  addToCart, cartRows, draftPayments, emptyCart, parseAmount, remainingCents, fromLocalInput, loadCart, saleNetTotal, saleSummary, saveCart, toLocalInput,
   type CartDraft,
 } from '../lib/cart';
 import { addDays, startOfDay } from '../lib/analytics';
 import { useNow } from '../hooks/useAnalytics';
 import ProductSearch from '../components/sales/ProductSearch';
+import PaymentPicker from '../components/sales/PaymentPicker';
+import PaymentTotals from '../components/sales/PaymentTotals';
+import QrModal from '../components/sales/QrModal';
+import { METHOD_SHORT, paymentBreakdown, paymentSplit, salePaymentLabel, salePayments } from '../lib/payments';
 import CategoryFilterSelect from '../components/inventory/CategoryFilterSelect';
 import { matchesCategoryFilter, type CategoryFilter } from '../lib/inventory';
 import CustomerCombobox from '../components/customers/CustomerCombobox';
 import CustomerForm from '../components/customers/CustomerForm';
 import { prefillFromQuery } from '../lib/customers';
 
-const PAYMENT_LABEL: Record<PaymentType, string> = { cash: 'Готівка', card: 'Картка', mixed: 'Змішана' };
 const STATUS: Record<Sale['status'], { label: string; cls: string }> = {
   completed: { label: 'Продано', cls: 'bg-green-50 text-green-800 border-green-200' },
   partial_refund: { label: 'Частково повернено', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
@@ -134,11 +137,13 @@ const SalesPage: React.FC = () => {
   const filterFn = useCallback((p: Product) => matchesCategoryFilter(p, productFilter), [productFilter]);
   /** Text typed in the customer picker when «Додати клієнта» was pressed; null = form closed. */
   const [newCustomer, setNewCustomer] = useState<string | null>(null);
+  const [qrOpen, setQrOpen] = useState(false);
 
   const customer = customers.find(c => c.id === cart.customerId);
   const rows = useMemo(() => cartRows(cart.lines, products, customer), [cart.lines, products, customer]);
   const total = rows.reduce((a, r) => a + r.total, 0);
   const units = rows.reduce((a, r) => a + r.line.quantity, 0);
+  const qrAmount = cart.parts.filter(p => p.method === 'qr').reduce((a, p) => a + (parseAmount(p.amount) || 0), 0);
 
   const setLines = (lines: CartDraft['lines']) => setCart(c => ({ ...c, lines }));
 
@@ -166,13 +171,13 @@ const SalesPage: React.FC = () => {
     }
     const r = addSale(
       rows.map(rw => ({ productId: rw.product.id, variantId: rw.variant.id, quantity: rw.line.quantity })),
-      cart.paymentType,
+      draftPayments(cart, total),
       cart.customerId || undefined,
       soldAt
     );
     if (!r.ok) return setNote({ kind: 'error', text: r.error });
     setNote({ kind: 'ok', text: `Продаж ${r.sale.orderNumber} на ${formatCurrency(r.sale.totalAmount)} збережено. Залишки на складі оновлено.` });
-    setCart({ ...emptyCart(), paymentType: cart.paymentType });
+    setCart(emptyCart(cart.payment));
     setTimeMode('now');
     searchRef.current?.focus();
   };
@@ -189,6 +194,11 @@ const SalesPage: React.FC = () => {
       .sort((a, b) => b.timestamp - a.timestamp);
   }, [sales, period, historyQuery, customers, clock]);
   const historyTotal = history.reduce((a, s) => a + saleNetTotal(s), 0);
+  // Money by method for the period (the search box doesn't narrow it: it's the till total).
+  const methodTotals = useMemo(() => {
+    const start = period === 'all' ? -Infinity : period === 'today' ? startOfDay(clock) : addDays(startOfDay(clock), period === '7d' ? -6 : -29);
+    return paymentBreakdown(sales, start, Infinity, s => s.totalAmount - saleNetTotal(s));
+  }, [sales, period, clock]);
   const refundSale = sales.find(s => s.id === refundId) ?? null;
 
   return (
@@ -304,15 +314,15 @@ const SalesPage: React.FC = () => {
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <span className="block text-[13px] font-semibold text-brand-text/75 ml-1">Оплата</span>
-              <Segmented<PaymentType>
-                label="Спосіб оплати"
-                value={cart.paymentType}
-                onChange={v => setCart(c => ({ ...c, paymentType: v }))}
-                options={(Object.keys(PAYMENT_LABEL) as PaymentType[]).map(k => ({ value: k, label: PAYMENT_LABEL[k] }))}
-              />
-            </div>
+            <PaymentPicker
+              mode={cart.payment}
+              parts={cart.parts}
+              total={total}
+              onMode={m => setCart(c => ({ ...c, payment: m }))}
+              onParts={parts => setCart(c => ({ ...c, parts }))}
+              qrImage={data.store?.paymentQr}
+              onShowQr={() => setQrOpen(true)}
+            />
 
             <div className="space-y-1.5">
               <span className="block text-[13px] font-semibold text-brand-text/75 ml-1">Коли продано</span>
@@ -350,11 +360,14 @@ const SalesPage: React.FC = () => {
               </div>
             </dl>
 
-            <Button className="w-full py-3" disabled={rows.length === 0} onClick={submit}>
+            {rows.length > 0 && cart.payment === 'combined' && remainingCents(cart.parts, total) !== 0 && (
+              <p className="text-xs text-amber-800 text-center">Продаж можна провести, коли сума частин оплати дорівнюватиме сумі до сплати.</p>
+            )}
+            <Button className="w-full py-3" disabled={rows.length === 0 || (cart.payment === 'combined' && remainingCents(cart.parts, total) !== 0)} onClick={submit}>
               <CheckCircle2 size={17} className="mr-2" /> Оформити продаж
             </Button>
             {rows.length > 0 && (
-              <button type="button" onClick={() => setCart({ ...emptyCart(), paymentType: cart.paymentType })} className="w-full text-xs text-brand-text/55 hover:text-red-600">
+              <button type="button" onClick={() => setCart(emptyCart(cart.payment))} className="w-full text-xs text-brand-text/55 hover:text-red-600">
                 Очистити чек
               </button>
             )}
@@ -379,6 +392,7 @@ const SalesPage: React.FC = () => {
           />
         }
       >
+        <PaymentTotals breakdown={methodTotals} compact className="mb-4" />
         <div className="relative mb-4">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-text/40 size-4" />
           <input
@@ -424,7 +438,14 @@ const SalesPage: React.FC = () => {
                           <span className="line-clamp-2">{saleSummary(s)}</span>
                         </td>
                         <td className="py-2.5 px-2 text-brand-text/70">{cust?.name ?? '—'}</td>
-                        <td className="py-2.5 px-2 text-brand-text/70">{PAYMENT_LABEL[s.paymentType]}</td>
+                        <td className="py-2.5 px-2 text-brand-text/70">
+                          <div className="whitespace-nowrap">{salePaymentLabel(s)}</div>
+                          {(salePayments(s)?.length ?? 0) > 1 && (
+                            <div className="text-[11px] text-brand-text/50 whitespace-nowrap">
+                              {paymentSplit(salePayments(s)!).map(p => `${METHOD_SHORT[p.method]} ${formatCurrency(p.amount)}`).join(' · ')}
+                            </div>
+                          )}
+                        </td>
                         <td className="py-2.5 px-2 text-right tabular-nums whitespace-nowrap">
                           <div className="font-semibold">{formatCurrency(net)}</div>
                           {net !== s.totalAmount && <div className="text-[11px] text-brand-text/45 line-through">{formatCurrency(s.totalAmount)}</div>}
@@ -453,6 +474,8 @@ const SalesPage: React.FC = () => {
           </>
         )}
       </Card>
+
+      <QrModal open={qrOpen} onClose={() => setQrOpen(false)} image={data.store?.paymentQr} amount={cart.payment === 'combined' ? qrAmount : total} storeName={data.store?.name ?? ''} />
 
       <RefundDialog key={refundId ?? 'none'} sale={refundSale} onClose={() => setRefundId(null)} />
 

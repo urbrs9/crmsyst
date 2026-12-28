@@ -1,4 +1,5 @@
-import type { AppData, PaymentType, Sale, SaleItem } from '../types/store';
+import type { AppData, PaymentPart, Sale, SaleItem } from '../types/store';
+import { normalizePayments, paymentTypeOf, validatePayments } from './payments';
 import { generateId } from './utils';
 
 export interface NewSaleLine {
@@ -25,7 +26,13 @@ export function lineDiscount(productDiscount: number, customerDiscount = 0): num
   return Math.max(clamp(productDiscount), clamp(customerDiscount));
 }
 
-export function applySale(data: AppData, lines: NewSaleLine[], paymentType: PaymentType, now: number, customerId?: string): SaleResult {
+export interface SaleOptions {
+  /** Keep the id/number decided by a dry run (StoreContext validates first, then commits). */
+  id?: string;
+  orderNumber?: string;
+}
+
+export function applySale(data: AppData, lines: NewSaleLine[], payments: PaymentPart[], now: number, customerId?: string, opts: SaleOptions = {}): SaleResult {
   const customer = customerId ? data.customers.find(c => c.id === customerId) : undefined;
   if (customerId && !customer) return { ok: false, error: 'Клієнта не знайдено' };
   const merged = new Map<string, NewSaleLine>();
@@ -53,16 +60,21 @@ export function applySale(data: AppData, lines: NewSaleLine[], paymentType: Paym
   }
 
   const maxNo = data.sales.reduce((m, s) => Math.max(m, Number(String(s.orderNumber).replace(/\D/g, '')) || 0), 1000);
+  const totalAmount = Math.round(items.reduce((a, i) => a + i.price * (1 - i.discount / 100) * i.quantity, 0) * 100) / 100;
+  const parts = normalizePayments(payments) ?? [];
+  const payError = validatePayments(parts, totalAmount);
+  if (payError) return { ok: false, error: payError };
   const sale: Sale = {
-    id: generateId(),
+    id: opts.id ?? generateId(),
     items,
-    totalAmount: Math.round(items.reduce((a, i) => a + i.price * (1 - i.discount / 100) * i.quantity, 0) * 100) / 100,
-    paymentType,
+    totalAmount,
+    paymentType: paymentTypeOf(parts),
+    payments: parts,
     userId: data.currentUser?.id,
     customerId,
     timestamp: now,
     status: 'completed',
-    orderNumber: `#${maxNo + 1}`,
+    orderNumber: opts.orderNumber ?? `#${maxNo + 1}`,
   };
   const take = new Map(items.map(i => [i.variantId, i.quantity]));
   return {
