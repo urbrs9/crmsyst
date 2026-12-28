@@ -46,7 +46,8 @@ export const parseAmount = (s: string) => {
 /** Payment parts for the sale from the form (single mode → the whole total in one part). */
 export function draftPayments(c: Pick<CartDraft, 'payment' | 'parts'>, total: number): PaymentPart[] {
   if (c.payment !== 'combined') return [{ method: c.payment, amount: total }];
-  return c.parts.map(p => ({ method: p.method, amount: parseAmount(p.amount) || 0 }));
+  // Parts left empty (e.g. the default «Готівка» / «Картка» rows) are simply not used.
+  return c.parts.filter(p => p.method !== 'certificate').map(p => ({ method: p.method, amount: parseAmount(p.amount) || 0 })).filter(p => p.amount > 0);
 }
 
 /** Money methods a combined part can use (certificate parts have their own row). */

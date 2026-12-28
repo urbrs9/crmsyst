@@ -219,11 +219,14 @@ const SalesPage: React.FC = () => {
     const r = addSale(
       rows.map(rw => ({ productId: rw.product.id, variantId: rw.variant.id, quantity: rw.line.quantity })),
       cart.payment === 'combined'
-        ? cart.parts.map(p =>
-            p.method === 'certificate'
-              ? { method: 'certificate' as const, amount: coverage.get(p.id)?.amount ?? 0, certificateId: coverage.get(p.id)?.cert?.id }
-              : { method: p.method, amount: parseAmount(p.amount) || 0 }
-          )
+        ? cart.parts
+            .map(p =>
+              p.method === 'certificate'
+                ? { method: 'certificate' as const, amount: coverage.get(p.id)?.amount ?? 0, certificateId: coverage.get(p.id)?.cert?.id }
+                : { method: p.method, amount: parseAmount(p.amount) || 0 }
+            )
+            // Empty money rows are dropped; certificate rows are always kept (they are validated).
+            .filter(p => p.method === 'certificate' || p.amount > 0)
         : draftPayments(cart, total),
       cart.customerId || undefined,
       soldAt

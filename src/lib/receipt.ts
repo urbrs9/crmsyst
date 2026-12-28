@@ -1,6 +1,7 @@
 import type { AppData, Sale } from '../types/store';
 import { METHOD_SHORT, paymentSplit, refundAllocation, salePayments } from './payments';
 import { certLabel } from './certificates';
+import { formatCurrency } from './utils';
 
 /* ======================================================================
  * Товарний чек (not a fiscal document): content for a sale or a refund.
@@ -76,7 +77,7 @@ export function buildReceipt(data: AppData, sale: Sale, kind: ReceiptKind): Rece
         label: c ? `Сертифікат ${certLabel(c)}` : 'Сертифікат',
         nominal,
         applied: p.amount,
-        note: nominal > p.amount ? `залишок ${r2(nominal - p.amount)} не повертається` : undefined,
+        note: nominal > p.amount ? `залишок ${formatCurrency(r2(nominal - p.amount))} не повертається` : undefined,
       });
     }
   } else {

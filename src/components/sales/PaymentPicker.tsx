@@ -1,7 +1,6 @@
 import React from 'react';
 import { Plus, QrCode, Trash2 } from 'lucide-react';
 import type { PaymentMethod } from '../../types/store';
-import { Segmented } from '../dashboard/widgets';
 import { cn, formatCurrency } from '../../lib/utils';
 import { METHOD_SHORT, fromCents, toCents } from '../../lib/payments';
 import { PART_METHODS, newPart, parseAmount, remainingCents, type DraftPart, type PaymentMode } from '../../lib/cart';
@@ -40,7 +39,24 @@ const PaymentPicker: React.FC<Props> = ({ mode, parts, total, onMode, onParts, q
   return (
     <div className="space-y-2">
       <span className="block text-[13px] font-semibold text-brand-text/75 ml-1">Оплата</span>
-      <Segmented<PaymentMode> label="Спосіб оплати" value={mode} onChange={onMode} options={(Object.keys(MODE_LABEL) as PaymentMode[]).map(k => ({ value: k, label: MODE_LABEL[k] }))} />
+      {/* 2 × 2 grid: four methods don't fit one row in the narrow checkout column. */}
+      <div role="radiogroup" aria-label="Спосіб оплати" className="grid grid-cols-2 gap-1.5">
+        {(Object.keys(MODE_LABEL) as PaymentMode[]).map(k => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={mode === k}
+            onClick={() => onMode(k)}
+            className={cn(
+              'px-3 py-2 rounded-xl text-xs font-semibold border transition-colors',
+              mode === k ? 'bg-brand-primary text-brand-on-primary border-brand-primary' : 'bg-white/60 border-brand-accent/30 text-brand-text/75 hover:bg-white'
+            )}
+          >
+            {MODE_LABEL[k]}
+          </button>
+        ))}
+      </div>
 
       {mode === 'combined' && (
         <div className="rounded-xl border border-brand-accent/25 bg-white/60 p-2.5 space-y-2">
@@ -53,7 +69,7 @@ const PaymentPicker: React.FC<Props> = ({ mode, parts, total, onMode, onParts, q
                   aria-label="Спосіб"
                   value={p.method}
                   onChange={e => update(p.id, { method: e.target.value as PaymentMethod })}
-                  className="w-[7.5rem] px-2 py-2 bg-white border border-brand-accent/30 rounded-lg text-xs"
+                  className="w-[6.25rem] shrink-0 px-2 py-2 bg-white border border-brand-accent/30 rounded-lg text-xs"
                 >
                   {PART_METHODS.map(m => <option key={m} value={m}>{METHOD_SHORT[m]}</option>)}
                 </select>
