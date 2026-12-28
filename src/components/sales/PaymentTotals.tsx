@@ -12,7 +12,13 @@ export const METHOD_ICON: Record<PaymentMethod, React.ComponentType<{ size?: num
 };
 
 /** Net money by payment method for a period (received minus refunds), plus old sales without a split. */
-const PaymentTotals: React.FC<{ breakdown: PaymentBreakdown; className?: string; compact?: boolean }> = ({ breakdown, className, compact }) => (
+const PaymentTotals: React.FC<{
+  breakdown: PaymentBreakdown;
+  className?: string;
+  compact?: boolean;
+  /** Certificates sold in the period: money in the till, but a prepayment rather than revenue. */
+  certSales?: { count: number; amount: number };
+}> = ({ breakdown, className, compact, certSales }) => (
   <div className={cn('grid gap-2', compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2', className)}>
     {breakdown.rows.map(r => {
       const Icon = METHOD_ICON[r.method];
@@ -27,6 +33,11 @@ const PaymentTotals: React.FC<{ breakdown: PaymentBreakdown; className?: string;
         </div>
       );
     })}
+    {certSales && certSales.count > 0 && (
+      <p className={cn('text-[11px] text-brand-text/55', compact ? 'col-span-2 sm:col-span-4' : 'col-span-2')}>
+        Окремо продано сертифікатів: {certSales.count} на {formatCurrency(certSales.amount)} — це передоплата, у виручку вона потрапить, коли сертифікатом розрахуються.
+      </p>
+    )}
     {breakdown.unknown.sales > 0 && (
       <p className={cn('text-[11px] text-brand-text/55', compact ? 'col-span-2 sm:col-span-4' : 'col-span-2')}>
         Ще {formatCurrency(breakdown.unknown.net)} — старі продажі зі «Змішаною» оплатою без розбивки за способами.

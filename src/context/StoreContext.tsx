@@ -12,6 +12,7 @@ import { externalizePhotos, prunePhotos, setPhotoKey } from '../lib/photos';
 import { setDefaultCurrency } from '../lib/utils';
 import { isSessionLocked, setSessionLocked } from '../lib/security';
 import { applyRefund, applySale, type NewSaleLine, type RefundLine } from '../lib/sales';
+import { applyCertificateSale, applyCertificateVoid, type CertResult, type NewCertificate } from '../lib/certificates';
 
 export type { NewSaleLine, RefundLine };
 export type SaleResult = { ok: true; sale: Sale } | { ok: false; error: string };
@@ -86,6 +87,11 @@ interface StoreContextType {
   /** `payments` must add up to the sale total (see lib/payments.ts). */
   addSale: (lines: NewSaleLine[], payments: PaymentPart[], customerId?: string, soldAt?: number) => SaleResult;
   refundSale: (saleId: string, lines?: RefundLine[]) => { ok: boolean; error?: string };
+  /* ---- gift certificates ---- */
+  /** Sells a certificate (prepayment, not revenue). */
+  sellCertificate: (input: NewCertificate) => CertResult;
+  /** Voids an active certificate with a reason. */
+  voidCertificate: (id: string, reason: string) => CertResult;
   /** Set when the last save to disk failed. */
   storageError: string | null;
 }
@@ -191,7 +197,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const registerStore = useCallback(
     async ({ store, user, withDemoData, password, recoveryKey }: RegisterStoreInput) => {
-      const catalog = withDemoData ? createDemoCatalog(user.id) : { products: [], customers: [], sales: [] };
+      const catalog = withDemoData ? createDemoCatalog(user.id) : { products: [], customers: [], sales: [], certificates: [] };
       const next: AppData = { store, user, currentUser: null, ...catalog, sessions: [] };
       const s = await createVault(next, password, recoveryKey);
       localStorage.removeItem(STORAGE_KEY);
@@ -334,7 +340,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const seedDemoSales = useCallback(() => {
-    setData(prev => ({ ...prev, sales: generateDemoSales(prev.products, prev.customers.map(c => c.id), prev.user?.id) }));
+    // New sales history: certificates linked to old sales can't stay used by sales that no longer exist.
+    setData(prev => ({ ...prev, sales: generateDemoSales(prev.products, prev.customers.map(c => c.id), prev.user?.id), certificates: prev.certificates.filter(c => c.status !== 'used') }));
   }, []);
 
   /* ---- inventory ---- */
@@ -366,6 +373,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       ...prev,
       customers: prev.customers.filter(c => c.id !== id),
       sales: prev.sales.map(s => (s.customerId === id ? { ...s, customerId: undefined } : s)),
+      certificates: prev.certificates.map(c => (c.customerId === id ? { ...c, customerId: undefined } : c)),
     }));
   }, []);
 
@@ -387,6 +395,36 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return r.ok ? r.data : prev;
       });
       return { ok: true, sale: check.sale };
+    },
+    [data]
+  );
+
+  /* ---- gift certificates ---- */
+
+  const sellCertificate = useCallback(
+    (input: NewCertificate): CertResult => {
+      const ts = Date.now();
+      const check = applyCertificateSale(data, input, ts);
+      if (!check.ok) return check;
+      setData(prev => {
+        const r = applyCertificateSale(prev, input, ts, check.certificate.id);
+        return r.ok ? r.data : prev;
+      });
+      return check;
+    },
+    [data]
+  );
+
+  const voidCertificate = useCallback(
+    (id: string, reason: string): CertResult => {
+      const ts = Date.now();
+      const check = applyCertificateVoid(data, id, reason, ts);
+      if (!check.ok) return check;
+      setData(prev => {
+        const r = applyCertificateVoid(prev, id, reason, ts);
+        return r.ok ? r.data : prev;
+      });
+      return check;
     },
     [data]
   );
@@ -433,6 +471,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         deleteCustomer,
         addSale,
         refundSale,
+        sellCertificate,
+        voidCertificate,
         storageError,
       }}
     >

@@ -20,6 +20,7 @@ export interface BackupCounts {
   barcodes: number;
   customers: number;
   sales: number;
+  certificates: number;
 }
 
 export interface BackupFile {
@@ -52,6 +53,7 @@ export function countData(d: AppData): BackupCounts {
     barcodes: variants.filter(v => v.barcode).length,
     customers: d.customers.length,
     sales: d.sales.length,
+    certificates: d.certificates.length,
   };
 }
 
@@ -184,6 +186,8 @@ export function validateBackup(raw: unknown): ValidatedBackup {
   dropped('products', 'товари');
   dropped('customers', 'клієнти');
   dropped('sales', 'чеки');
+  const certsBefore = Array.isArray(src.certificates) ? (src.certificates as unknown[]).length : 0;
+  if (certsBefore > repaired.certificates.length) warnings.push(`Пропущено пошкоджених записів (сертифікати): ${certsBefore - repaired.certificates.length}`);
 
   const extras = isObj(raw.extras) ? raw.extras : {};
   return {

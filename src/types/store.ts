@@ -144,6 +144,31 @@ export interface Sale {
   refundedAt?: number;
 }
 
+export type CertificateStatus = 'active' | 'used' | 'void';
+
+/** Gift certificate: a prepaid single-use voucher with a 4-digit number from the paper form. */
+export interface GiftCertificate {
+  id: string;
+  /** "0001"–"9999", unique. */
+  number: string;
+  /** Face value. */
+  nominal: number;
+  status: CertificateStatus;
+  soldAt: number;
+  /** How the certificate itself was paid (cash, card, QR). */
+  payments: PaymentPart[];
+  /** Buyer, if chosen. */
+  customerId?: string;
+  userId?: string;
+  /** Sale it paid for, when used. */
+  usedSaleId?: string;
+  usedAt?: number;
+  /** Part of the face value applied to that sale; the rest is lost (single use). */
+  usedAmount?: number;
+  voidReason?: string;
+  voidedAt?: number;
+}
+
 export interface CashRegisterSession {
   id: string;
   startTime: number;
@@ -162,5 +187,7 @@ export interface AppData {
   products: Product[];
   customers: Customer[];
   sales: Sale[];
+  /** Gift certificates (absent in data of older versions → empty). */
+  certificates: GiftCertificate[];
   sessions: CashRegisterSession[];
 }

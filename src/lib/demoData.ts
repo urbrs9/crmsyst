@@ -1,4 +1,4 @@
-import type { AppData, Customer, Product, Sale, SaleItem, StoreProfile, UserAccount } from '../types/store';
+import type { AppData, Customer, GiftCertificate, Product, Sale, SaleItem, StoreProfile, UserAccount } from '../types/store';
 import { generateId } from './utils';
 import { hashPassword, toSessionUser } from './auth';
 import { generateEan13 } from './barcode';
@@ -263,8 +263,31 @@ export function generateDemoSales(
   return sales;
 }
 
+/**
+ * A few gift certificates: two active, one used to pay for a recent sale (cheaper than its face value, so part
+ * of it is lost — single use), one voided. The used one rewrites that sale's payment.
+ */
+export function createDemoCertificates(sales: Sale[], customerIds: string[], userId?: string, now = Date.now()): Pick<AppData, 'sales' | 'certificates'> {
+  const day = 86_400_000;
+  const certs: GiftCertificate[] = [
+    { id: generateId(), number: '0101', nominal: 1000, status: 'active', soldAt: now - 10 * day, payments: [{ method: 'cash', amount: 1000 }], customerId: customerIds[2], userId },
+    { id: generateId(), number: '0102', nominal: 3000, status: 'active', soldAt: now - 3 * day, payments: [{ method: 'card', amount: 3000 }], userId },
+    { id: generateId(), number: '0033', nominal: 5000, status: 'void', soldAt: now - 20 * day, payments: [{ method: 'card', amount: 5000 }], userId, voidReason: 'Бланк зіпсовано під час заповнення', voidedAt: now - 20 * day + 600_000 },
+  ];
+  const target = [...sales].reverse().find(s => s.status === 'completed' && s.totalAmount >= 300 && s.totalAmount < 1000 && now - s.timestamp > day);
+  if (!target) return { sales, certificates: certs };
+  const used: GiftCertificate = {
+    id: generateId(), number: '0057', nominal: 1000, status: 'used', soldAt: target.timestamp - 15 * day, payments: [{ method: 'qr', amount: 1000 }],
+    customerId: target.customerId, userId, usedSaleId: target.id, usedAt: target.timestamp, usedAmount: target.totalAmount,
+  };
+  return {
+    sales: sales.map(s => (s.id === target.id ? { ...s, paymentType: 'certificate', payments: [{ method: 'certificate', amount: s.totalAmount, certificateId: used.id }] } : s)),
+    certificates: [...certs, used],
+  };
+}
+
 /** Demo catalogue (products, customers, sales) that can be loaded into any store without touching the store or user. */
-export function createDemoCatalog(userId?: string): Pick<AppData, 'products' | 'customers' | 'sales'> {
+export function createDemoCatalog(userId?: string): Pick<AppData, 'products' | 'customers' | 'sales' | 'certificates'> {
   // Deterministic EAN-13 codes; the jeans (JN-003) are left without codes to demo "Згенерувати для всіх".
   const rnd = mulberry32(7);
   const taken = new Set<string>();
@@ -272,7 +295,8 @@ export function createDemoCatalog(userId?: string): Pick<AppData, 'products' | '
     p.sku === 'JN-003' ? p : { ...p, variants: p.variants.map(v => ({ ...v, barcode: generateEan13(taken, rnd) })) }
   );
   const customers = createDemoCustomers();
-  return { products, customers, sales: generateDemoSales(products, customers.map(c => c.id), userId) };
+  const sales = generateDemoSales(products, customers.map(c => c.id), userId);
+  return { products, customers, ...createDemoCertificates(sales, customers.map(c => c.id), userId) };
 }
 
 /** A complete demo workspace (store + demo user signed in). */

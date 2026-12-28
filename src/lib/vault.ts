@@ -69,6 +69,7 @@ export function lockedView(meta: VaultMeta): AppData {
     products: [],
     customers: [],
     sales: [],
+    certificates: [],
     sessions: [],
   };
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, History, Minus, PackageOpen, Plus, ReceiptText, RotateCcw, Search, ShoppingBag, Trash2, X } from 'lucide-react';
+import { CheckCircle2, History, Minus, PackageOpen, Plus, ReceiptText, RotateCcw, Search, ShoppingBag, Ticket, Trash2, X } from 'lucide-react';
 import type { Product, Sale } from '../types/store';
 import { useStore } from '../context/StoreContext';
 import { Card, Empty, Segmented } from '../components/dashboard/widgets';
@@ -7,16 +7,19 @@ import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { cn, formatCurrency } from '../lib/utils';
 import {
-  addToCart, cartRows, draftPayments, emptyCart, parseAmount, remainingCents, fromLocalInput, loadCart, saleNetTotal, saleSummary, saveCart, toLocalInput,
+  addToCart, cartRows, draftPayments, emptyCart, newPart, parseAmount, remainingCents, type DraftPart, fromLocalInput, loadCart, saleNetTotal, saleSummary, saveCart, toLocalInput,
   type CartDraft,
 } from '../lib/cart';
 import { addDays, startOfDay } from '../lib/analytics';
 import { useNow } from '../hooks/useAnalytics';
 import ProductSearch from '../components/sales/ProductSearch';
 import PaymentPicker from '../components/sales/PaymentPicker';
+import CertificatePartRow from '../components/certificates/CertificatePartRow';
+import SellCertificateDialog from '../components/certificates/SellCertificateDialog';
+import { certLabel, certificateCoverage, certificateSummary, type CertCoverage } from '../lib/certificates';
 import PaymentTotals from '../components/sales/PaymentTotals';
 import QrModal from '../components/sales/QrModal';
-import { METHOD_SHORT, paymentBreakdown, paymentSplit, salePaymentLabel, salePayments } from '../lib/payments';
+import { METHOD_SHORT, paymentBreakdown, paymentSplit, refundAllocation, salePaymentLabel, salePayments } from '../lib/payments';
 import CategoryFilterSelect from '../components/inventory/CategoryFilterSelect';
 import { matchesCategoryFilter, type CategoryFilter } from '../lib/inventory';
 import CustomerCombobox from '../components/customers/CustomerCombobox';
@@ -39,7 +42,7 @@ const dateTimeFmt = new Intl.DateTimeFormat('uk-UA', { day: '2-digit', month: '2
  * ==================================================================== */
 
 const RefundDialog: React.FC<{ sale: Sale | null; onClose: () => void }> = ({ sale, onClose }) => {
-  const { refundSale } = useStore();
+  const { data, refundSale } = useStore();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
 
@@ -52,6 +55,13 @@ const RefundDialog: React.FC<{ sale: Sale | null; onClose: () => void }> = ({ sa
 
   const total = sale ? sale.items.reduce((a, it) => a + it.price * (1 - it.discount / 100) * (qty[it.variantId] ?? 0), 0) : 0;
   const any = Object.values(qty).some(n => n > 0);
+  // How the money goes back: a full refund returns certificates (active again); the rest by the sale's methods.
+  const parts = sale ? salePayments(sale) : null;
+  const willBeFull = !!sale && sale.items.every(it => (qty[it.variantId] ?? 0) >= left(it.variantId));
+  const certParts = parts?.filter(p => p.method === 'certificate') ?? [];
+  const certBack = willBeFull ? certParts.reduce((a, p) => a + p.amount, 0) : 0;
+  const moneyBack = parts && any ? refundAllocation(parts, Math.max(0, total - certBack), false) : [];
+  const certNo = (id?: string) => data.certificates.find(c => c.id === id);
 
   const confirm = () => {
     if (!sale) return;
@@ -94,6 +104,22 @@ const RefundDialog: React.FC<{ sale: Sale | null; onClose: () => void }> = ({ sa
           <button type="button" onClick={() => setQty(Object.fromEntries(sale.items.map(i => [i.variantId, left(i.variantId)])))} className="text-xs font-semibold text-brand-accent-dark hover:underline">
             Повернути все
           </button>
+          {any && (
+            <div className="rounded-xl bg-brand-accent/8 border border-brand-accent/20 px-3 py-2.5 text-xs space-y-1">
+              <div className="font-semibold">Як повернути гроші</div>
+              {!parts && <p className="text-brand-text/65">Старий продаж зі «Змішаною» оплатою — способи невідомі, поверніть як домовитеся з покупцем.</p>}
+              {moneyBack.map(p => (
+                <p key={p.method} className="flex justify-between gap-3">
+                  <span>{p.method === 'cash' && certParts.length && !willBeFull ? 'Готівкою (частина, оплачена сертифікатом)' : METHOD_SHORT[p.method]}</span>
+                  <b className="tabular-nums">{formatCurrency(p.amount)}</b>
+                </p>
+              ))}
+              {willBeFull && certParts.map(p => (
+                <p key={p.certificateId} className="text-green-800">Сертифікат {certNo(p.certificateId) ? certLabel(certNo(p.certificateId)!) : ''} знову стане активним.</p>
+              ))}
+              {!willBeFull && certParts.length > 0 && <p className="text-brand-text/60">При частковому поверненні сертифікат лишається використаним.</p>}
+            </div>
+          )}
           {error && <p className="text-red-600" role="alert">{error}</p>}
           <div className="flex items-center justify-between gap-3 pt-3 border-t border-brand-accent/15">
             <span>
@@ -144,6 +170,17 @@ const SalesPage: React.FC = () => {
   const total = rows.reduce((a, r) => a + r.total, 0);
   const units = rows.reduce((a, r) => a + r.line.quantity, 0);
   const qrAmount = cart.parts.filter(p => p.method === 'qr').reduce((a, p) => a + (parseAmount(p.amount) || 0), 0);
+  // Certificates cover what the money parts leave, each up to its face value.
+  const coverage = useMemo(
+    () => (cart.payment === 'combined' ? certificateCoverage(cart.parts, total, data.certificates, parseAmount) : new Map<string, CertCoverage>()),
+    [cart.payment, cart.parts, total, data.certificates]
+  );
+  const amountOf = (p: DraftPart) => (p.method === 'certificate' ? coverage.get(p.id)?.amount ?? 0 : parseAmount(p.amount) || 0);
+  const left = cart.payment === 'combined' ? remainingCents(cart.parts, total, amountOf) : 0;
+  const certIssue = cart.payment === 'combined' && cart.parts.some(p => p.method === 'certificate' && coverage.get(p.id)?.error);
+  const lost = [...coverage.values()].filter(c => c.cert && !c.error && c.lost > 0);
+  const canSubmit = rows.length > 0 && left === 0 && !certIssue;
+  const [sellCertOpen, setSellCertOpen] = useState(false);
 
   const setLines = (lines: CartDraft['lines']) => setCart(c => ({ ...c, lines }));
 
@@ -163,6 +200,10 @@ const SalesPage: React.FC = () => {
   };
 
   const submit = () => {
+    if (lost.length) {
+      const text = lost.map(c => `${certLabel(c.cert!)}: згорить ${formatCurrency(c.lost)}`).join('\n');
+      if (!window.confirm(`Покупка дешевша за номінал сертифіката. Залишок не повертається і не зберігається:\n${text}\n\nПровести продаж?`)) return;
+    }
     let soldAt: number | undefined;
     if (timeMode === 'custom') {
       const ts = fromLocalInput(customTime);
@@ -171,7 +212,13 @@ const SalesPage: React.FC = () => {
     }
     const r = addSale(
       rows.map(rw => ({ productId: rw.product.id, variantId: rw.variant.id, quantity: rw.line.quantity })),
-      draftPayments(cart, total),
+      cart.payment === 'combined'
+        ? cart.parts.map(p =>
+            p.method === 'certificate'
+              ? { method: 'certificate' as const, amount: coverage.get(p.id)?.amount ?? 0, certificateId: coverage.get(p.id)?.cert?.id }
+              : { method: p.method, amount: parseAmount(p.amount) || 0 }
+          )
+        : draftPayments(cart, total),
       cart.customerId || undefined,
       soldAt
     );
@@ -197,8 +244,9 @@ const SalesPage: React.FC = () => {
   // Money by method for the period (the search box doesn't narrow it: it's the till total).
   const methodTotals = useMemo(() => {
     const start = period === 'all' ? -Infinity : period === 'today' ? startOfDay(clock) : addDays(startOfDay(clock), period === '7d' ? -6 : -29);
-    return paymentBreakdown(sales, start, Infinity, s => s.totalAmount - saleNetTotal(s));
-  }, [sales, period, clock]);
+    const c = certificateSummary(data.certificates, start, Infinity);
+    return { breakdown: paymentBreakdown(sales, start, Infinity, s => s.totalAmount - saleNetTotal(s)), certSales: { count: c.soldCount, amount: c.soldAmount } };
+  }, [sales, period, clock, data.certificates]);
   const refundSale = sales.find(s => s.id === refundId) ?? null;
 
   return (
@@ -322,7 +370,27 @@ const SalesPage: React.FC = () => {
               onParts={parts => setCart(c => ({ ...c, parts }))}
               qrImage={data.store?.paymentQr}
               onShowQr={() => setQrOpen(true)}
+              amountOf={amountOf}
+              extraAdd={
+                <button type="button" onClick={() => setCart(c => ({ ...c, parts: [...c.parts, { ...newPart('certificate'), certificateNo: '' }] }))} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-brand-accent/35 hover:bg-brand-accent/12">
+                  <Ticket size={13} /> Сертифікат
+                </button>
+              }
+              renderPart={(p, update, remove) =>
+                p.method === 'certificate' ? (
+                  <CertificatePartRow part={p} info={coverage.get(p.id)} onNumber={no => update({ certificateNo: no })} onRemove={remove} />
+                ) : null
+              }
             />
+            {lost.length > 0 && (
+              <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs px-3 py-2.5 space-y-0.5">
+                {lost.map(c => (
+                  <p key={c.cert!.id}>
+                    <b>{certLabel(c.cert!)}</b>: покупка дешевша за номінал. Залишок <b>{formatCurrency(c.lost)}</b> не повертається і не зберігається — сертифікат одноразовий.
+                  </p>
+                ))}
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <span className="block text-[13px] font-semibold text-brand-text/75 ml-1">Коли продано</span>
@@ -360,10 +428,10 @@ const SalesPage: React.FC = () => {
               </div>
             </dl>
 
-            {rows.length > 0 && cart.payment === 'combined' && remainingCents(cart.parts, total) !== 0 && (
+            {rows.length > 0 && cart.payment === 'combined' && (left !== 0 || certIssue) && (
               <p className="text-xs text-amber-800 text-center">Продаж можна провести, коли сума частин оплати дорівнюватиме сумі до сплати.</p>
             )}
-            <Button className="w-full py-3" disabled={rows.length === 0 || (cart.payment === 'combined' && remainingCents(cart.parts, total) !== 0)} onClick={submit}>
+            <Button className="w-full py-3" disabled={!canSubmit} onClick={submit}>
               <CheckCircle2 size={17} className="mr-2" /> Оформити продаж
             </Button>
             {rows.length > 0 && (
@@ -371,6 +439,11 @@ const SalesPage: React.FC = () => {
                 Очистити чек
               </button>
             )}
+            <div className="pt-3 border-t border-brand-accent/15">
+              <Button variant="secondary" className="w-full" onClick={() => setSellCertOpen(true)}>
+                <Ticket size={16} className="mr-2" /> Продати сертифікат
+              </Button>
+            </div>
           </div>
         </Card>
       </div>
@@ -392,7 +465,7 @@ const SalesPage: React.FC = () => {
           />
         }
       >
-        <PaymentTotals breakdown={methodTotals} compact className="mb-4" />
+        <PaymentTotals breakdown={methodTotals.breakdown} certSales={methodTotals.certSales} compact className="mb-4" />
         <div className="relative mb-4">
           <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-text/40 size-4" />
           <input
@@ -474,6 +547,14 @@ const SalesPage: React.FC = () => {
           </>
         )}
       </Card>
+
+      <SellCertificateDialog
+        key={sellCertOpen ? 'open' : 'closed'}
+        open={sellCertOpen}
+        onClose={() => setSellCertOpen(false)}
+        customerId={cart.customerId}
+        onSold={c => setNote({ kind: 'ok', text: `Сертифікат ${certLabel(c)} на ${formatCurrency(c.nominal)} продано. Він активний — ним можна розрахуватися.` })}
+      />
 
       <QrModal open={qrOpen} onClose={() => setQrOpen(false)} image={data.store?.paymentQr} amount={cart.payment === 'combined' ? qrAmount : total} storeName={data.store?.name ?? ''} />
 

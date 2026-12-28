@@ -1,5 +1,6 @@
 import type { AppData, PaymentPart, Sale, SaleItem } from '../types/store';
 import { normalizePayments, paymentTypeOf, validatePayments } from './payments';
+import { checkCertificateParts, markCertificatesUsed, reactivateCertificates } from './certificates';
 import { generateId } from './utils';
 
 export interface NewSaleLine {
@@ -62,7 +63,7 @@ export function applySale(data: AppData, lines: NewSaleLine[], payments: Payment
   const maxNo = data.sales.reduce((m, s) => Math.max(m, Number(String(s.orderNumber).replace(/\D/g, '')) || 0), 1000);
   const totalAmount = Math.round(items.reduce((a, i) => a + i.price * (1 - i.discount / 100) * i.quantity, 0) * 100) / 100;
   const parts = normalizePayments(payments) ?? [];
-  const payError = validatePayments(parts, totalAmount);
+  const payError = validatePayments(parts, totalAmount) ?? checkCertificateParts(data.certificates, parts);
   if (payError) return { ok: false, error: payError };
   const sale: Sale = {
     id: opts.id ?? generateId(),
@@ -83,6 +84,7 @@ export function applySale(data: AppData, lines: NewSaleLine[], payments: Payment
     data: {
       ...data,
       sales: [...data.sales, sale],
+      certificates: markCertificatesUsed(data.certificates, sale),
       products: data.products.map(p =>
         p.variants.some(v => take.has(v.id))
           ? { ...p, variants: p.variants.map(v => (take.has(v.id) ? { ...v, quantity: Math.max(0, v.quantity - take.get(v.id)!) } : v)) }
@@ -118,6 +120,8 @@ export function applyRefund(data: AppData, saleId: string, lines: RefundLine[] |
     data: {
       ...data,
       sales: data.sales.map(s => (s.id === saleId ? updated : s)),
+      // A full refund gives the certificates back; after a partial one they stay used.
+      certificates: fully ? reactivateCertificates(data.certificates, saleId) : data.certificates,
       products: data.products.map(p =>
         p.variants.some(v => back.has(v.id))
           ? { ...p, variants: p.variants.map(v => (back.has(v.id) ? { ...v, quantity: v.quantity + back.get(v.id)! } : v)) }

@@ -3,12 +3,13 @@ import { normalizeProduct } from './inventory';
 import { toSessionUser } from './auth';
 import { birthdayToString, parseBirthday } from './birthdays';
 import { normalizePayments, paymentTypeOf } from './payments';
+import { normalizeCertificates } from './certificates';
 
 export const STORAGE_KEY = 'crm_pos_data';
 
 /** First launch: no store yet → the app shows registration. */
 export function createEmptyData(): AppData {
-  return { store: null, user: null, currentUser: null, products: [], customers: [], sales: [], sessions: [] };
+  return { store: null, user: null, currentUser: null, products: [], customers: [], sales: [], certificates: [], sessions: [] };
 }
 
 type LegacyEmployee = { id?: string; name?: string; email?: string; role?: string; pin?: string; pinHash?: string; isDemo?: boolean };
@@ -144,6 +145,7 @@ export function parseStoredData(raw: string | null): AppData {
       products: dedupeBarcodes(Array.isArray(parsed.products) ? parsed.products.map(normalizeProduct).filter((p): p is Product => p !== null) : []),
       customers,
       sales,
+      certificates: normalizeCertificates(parsed.certificates, customerIds),
       sessions: Array.isArray(parsed.sessions) ? (parsed.sessions as AppData['sessions']) : [],
     };
   } catch {

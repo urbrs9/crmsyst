@@ -10,19 +10,26 @@ interface ModalProps {
   className?: string;
 }
 
+/** Ids of the open dialogs, bottom → top. */
+const openStack: string[] = [];
+
 const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, className }) => {
   const titleId = useId();
 
   useEffect(() => {
     if (!isOpen) return;
+    // Stacked dialogs (e.g. the QR over «Продати сертифікат»): only the top one reacts to Esc,
+    // and the page scrolls again only when the last one closes.
+    openStack.push(titleId);
     document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && openStack[openStack.length - 1] === titleId && onClose();
     document.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = 'unset';
+      openStack.splice(openStack.lastIndexOf(titleId), 1);
+      if (!openStack.length) document.body.style.overflow = 'unset';
       document.removeEventListener('keydown', onKey);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, titleId]);
 
   if (!isOpen) return null;
 

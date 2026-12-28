@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, ArrowUpRight, Boxes, Database, Info, Percent, Shirt, TrendingUp, Trophy, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowUpRight, Boxes, Database, Info, Percent, Shirt, Ticket, TrendingUp, Trophy, Wallet } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Card, Delta, Empty, Kpi, Segmented, ShareBar } from '../components/dashboard/widgets';
 import Button from '../components/ui/Button';
@@ -7,6 +7,7 @@ import { useAnalyticsBase } from '../hooks/useAnalytics';
 import { cn, formatCurrency } from '../lib/utils';
 import PaymentTotals from '../components/sales/PaymentTotals';
 import { paymentBreakdown } from '../lib/payments';
+import { certificateSummary } from '../lib/certificates';
 import { saleNetTotal } from '../lib/cart';
 import { LOW_MARGIN_THRESHOLD, NO_SUBCATEGORY, type InventoryPreset } from '../lib/inventory';
 import type { TabId } from '../lib/navigation';
@@ -62,6 +63,7 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const periodEvents = useMemo(() => eventsIn(events, range), [events, range]);
   const summary = useMemo(() => summarize(periodEvents), [periodEvents]);
   const methodTotals = useMemo(() => paymentBreakdown(sales, range.start, range.end, s => s.totalAmount - saleNetTotal(s)), [sales, range]);
+  const certs = useMemo(() => certificateSummary(data.certificates, range.start, range.end), [data.certificates, range]);
   const clothing = useMemo(() => subcategoryBreakdown(periodEvents, 'Одяг'), [periodEvents]);
   const clothingMax = Math.max(1, ...clothing.map(r => r.revenue));
   const prev = useMemo(() => (prevRange ? summarize(eventsIn(events, prevRange)) : null), [events, prevRange]);
@@ -259,7 +261,26 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card title="Оплати" subtitle={`Отримано мінус повернення · ${PERIOD_LABEL[period].toLowerCase()}`} icon={<Wallet size={18} className="text-brand-accent-dark" />}>
-          <PaymentTotals breakdown={methodTotals} />
+          <PaymentTotals breakdown={methodTotals} certSales={{ count: certs.soldCount, amount: certs.soldAmount }} />
+        </Card>
+
+        <Card title="Подарункові сертифікати" subtitle="Активні — це зобов’язання перед покупцями" icon={<Ticket size={18} className="text-brand-accent-dark" />}
+          actions={
+            <button type="button" onClick={() => onNavigate('certificates')} className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/60 border border-white text-xs font-semibold text-brand-wine-ink hover:bg-white transition-colors">
+              Усі <ArrowRight size={12} />
+            </button>
+          }
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-sm text-brand-text/65">Активні сертифікати</span>
+            <span className="text-2xl font-extrabold tabular-nums tracking-[-0.03em]">{formatCurrency(certs.activeAmount)}</span>
+          </div>
+          <p className="text-xs text-brand-text/50 text-right">{certs.activeCount} шт.</p>
+          <dl className="mt-3 pt-3 border-t border-brand-accent/15 space-y-1.5 text-sm">
+            <div className="flex justify-between gap-3"><dt className="text-brand-text/65">Продано за період <span className="text-[11px]">(передоплата, не виручка)</span></dt><dd className="tabular-nums font-semibold">{formatCurrency(certs.soldAmount)} · {certs.soldCount} шт.</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-brand-text/65">Розраховано за товар</dt><dd className="tabular-nums font-semibold">{formatCurrency(certs.usedAmount)} · {certs.usedCount} шт.</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-brand-text/65">Невикористаний залишок, що згорів</dt><dd className="tabular-nums font-semibold">{formatCurrency(certs.lostAmount)}</dd></div>
+          </dl>
         </Card>
 
         <Card title="Одяг за підкатегоріями" subtitle={`Виручка · ${PERIOD_LABEL[period].toLowerCase()}`} icon={<Shirt size={18} className="text-brand-accent-dark" />}>
