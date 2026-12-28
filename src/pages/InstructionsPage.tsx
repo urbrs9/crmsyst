@@ -276,7 +276,7 @@ const InstructionsPage: React.FC<InstructionsPageProps> = ({ onNavigate }) => {
             id="certificates"
             title="Подарункові сертифікати"
             icon={Ticket}
-            lead={`Номінали: ${CERT_NOMINALS.map(n => n.toLocaleString('uk-UA')).join(', ')} ₴. Одноразові, без терміну дії.`}
+            lead={`Типові номінали: ${CERT_NOMINALS.map(n => n.toLocaleString('uk-UA')).join(', ')} ₴ — або будь-яка інша сума. Одноразові, без терміну дії.`}
             open={{ tab: 'certificates', label: 'Відкрити сертифікати' }}
             onNavigate={nav}
           >
@@ -285,7 +285,10 @@ const InstructionsPage: React.FC<InstructionsPageProps> = ({ onNavigate }) => {
               <Steps
                 items={[
                   <>У «Продажах» натисніть <B>Продати сертифікат</B> (або на сторінці «Сертифікати»).</>,
-                  <>Оберіть номінал і введіть чотиризначний номер із бланка (0001–9999). Lavka одразу скаже, якщо такий номер уже є.</>,
+                  <>
+                    Оберіть номінал або натисніть <B>Інша сума</B> і впишіть свою. Введіть чотиризначний номер із бланка (0001–9999) — Lavka одразу скаже, якщо
+                    такий номер уже є.
+                  </>,
                   <>За бажанням оберіть покупця, вкажіть спосіб оплати й підтвердьте. Сертифікат стане <B>Активним</B>.</>,
                 ]}
               />

@@ -11,7 +11,19 @@ import { fromCents, toCents, validatePayments } from './payments';
  * than the face value, the rest is lost (not refunded, not kept). No expiry.
  * ==================================================================== */
 
+/** Usual face values (quick buttons); any other amount can be typed in. */
 export const CERT_NOMINALS = [500, 1000, 3000, 5000, 10000] as const;
+export const CERT_MIN_NOMINAL = 1;
+export const CERT_MAX_NOMINAL = 100_000;
+
+/** Error for a face value, or null when it can be used. */
+export function nominalError(n: number): string | null {
+  if (!Number.isFinite(n) || n <= 0) return 'Вкажіть суму сертифіката';
+  if (n < CERT_MIN_NOMINAL) return `Щонайменше ${CERT_MIN_NOMINAL} ₴`;
+  if (n > CERT_MAX_NOMINAL) return `Не більше ${CERT_MAX_NOMINAL.toLocaleString('uk-UA')} ₴`;
+  if (Math.round(n * 100) !== n * 100) return 'Не більше двох знаків після коми';
+  return null;
+}
 
 export const CERT_STATUS_LABEL: Record<GiftCertificate['status'], string> = {
   active: 'Активний',
@@ -75,7 +87,8 @@ export type CertResult = { ok: true; certificate: GiftCertificate; data: AppData
 export function applyCertificateSale(data: AppData, input: NewCertificate, now: number, id = generateId()): CertResult {
   const numErr = certNumberError(data.certificates, input.number);
   if (numErr) return { ok: false, error: numErr };
-  if (!(CERT_NOMINALS as readonly number[]).includes(input.nominal)) return { ok: false, error: 'Оберіть номінал' };
+  const nomErr = nominalError(input.nominal);
+  if (nomErr) return { ok: false, error: nomErr };
   if (input.payments.some(p => p.method === 'certificate')) return { ok: false, error: 'Сертифікат не можна оплатити іншим сертифікатом' };
   const payErr = validatePayments(input.payments, input.nominal);
   if (payErr) return { ok: false, error: payErr };
