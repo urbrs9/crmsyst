@@ -11,7 +11,7 @@ const QrModal: React.FC<{ open: boolean; onClose: () => void; image?: string; am
           <img src={image} alt={`QR-код для оплати в ${storeName}`} className="w-72 max-w-full aspect-square object-contain" />
         </div>
       ) : (
-        <p className="text-sm text-brand-text/60">QR-код ще не завантажено. Додайте його в Налаштуваннях → «Оплата».</p>
+        <p className="text-sm text-brand-text/60">QR-код ще не завантажено. Додайте його в Налаштуваннях → «Оплата й чеки».</p>
       )}
       <div>
         <div className="text-sm text-brand-text/60">До сплати</div>

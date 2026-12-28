@@ -46,6 +46,8 @@ export interface StoreProfile {
   greetingTemplate?: string;
   /** Image of the shop's payment QR code (data URL), shown to the buyer for «Переказ за QR-кодом». */
   paymentQr?: string;
+  /** Paper for «Товарний чек»: A4 (default) or an 80 mm receipt roll. */
+  receiptFormat?: 'a4' | '80mm';
 }
 
 export type Category = 'Одяг' | 'Взуття' | 'Аксесуари';

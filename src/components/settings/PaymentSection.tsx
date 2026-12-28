@@ -3,6 +3,8 @@ import { CreditCard, QrCode, Trash2, Upload } from 'lucide-react';
 import { useStore } from '../../context/StoreContext';
 import Button from '../ui/Button';
 import { Section } from './Section';
+import { Segmented } from '../dashboard/widgets';
+import { RECEIPT_FORMAT_LABEL, type ReceiptFormat } from '../../lib/receipt';
 
 const MAX_INPUT_BYTES = 5 * 1024 * 1024;
 const MAX_SIDE = 800;
@@ -60,8 +62,8 @@ const PaymentSection: React.FC = () => {
   return (
     <Section
       icon={<CreditCard size={18} className="text-brand-accent-dark" />}
-      title="Оплата"
-      description="QR-код для «Переказу за QR-кодом»: його можна показати покупцю на екрані під час оформлення продажу."
+      title="Оплата й чеки"
+      description="QR-код для «Переказу за QR-кодом» і папір для товарного чека."
     >
       <div className="flex flex-col sm:flex-row gap-5 items-start">
         <div className="size-40 shrink-0 rounded-2xl border border-dashed border-brand-accent/45 bg-paper flex items-center justify-center overflow-hidden">
@@ -84,6 +86,17 @@ const PaymentSection: React.FC = () => {
           <input ref={input} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={e => onFile(e.target.files?.[0])} aria-label="Файл QR-коду" />
           {error && <p role="alert" className="text-red-600 text-xs font-medium">{error}</p>}
         </div>
+      </div>
+
+      <div className="mt-6 pt-5 border-t border-brand-accent/15 space-y-2 text-sm">
+        <span className="block text-[13px] font-semibold text-brand-text/75 ml-1">Формат товарного чека</span>
+        <Segmented<ReceiptFormat>
+          label="Формат товарного чека"
+          value={data.store?.receiptFormat ?? 'a4'}
+          onChange={v => updateStore({ receiptFormat: v === '80mm' ? '80mm' : undefined })}
+          options={(Object.keys(RECEIPT_FORMAT_LABEL) as ReceiptFormat[]).map(k => ({ value: k, label: RECEIPT_FORMAT_LABEL[k] }))}
+        />
+        <p className="text-xs text-brand-text/50 ml-1">A4 — для звичайного принтера, 80 мм — для чекового. Чек не є фіскальним документом.</p>
       </div>
     </Section>
   );

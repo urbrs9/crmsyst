@@ -19,6 +19,8 @@ import SellCertificateDialog from '../components/certificates/SellCertificateDia
 import { certLabel, certificateCoverage, certificateSummary, type CertCoverage } from '../lib/certificates';
 import PaymentTotals from '../components/sales/PaymentTotals';
 import QrModal from '../components/sales/QrModal';
+import ReceiptModal from '../components/receipt/ReceiptModal';
+import type { ReceiptKind } from '../lib/receipt';
 import { METHOD_SHORT, paymentBreakdown, paymentSplit, refundAllocation, salePaymentLabel, salePayments } from '../lib/payments';
 import CategoryFilterSelect from '../components/inventory/CategoryFilterSelect';
 import { matchesCategoryFilter, type CategoryFilter } from '../lib/inventory';
@@ -41,7 +43,7 @@ const dateTimeFmt = new Intl.DateTimeFormat('uk-UA', { day: '2-digit', month: '2
  * Refund dialog
  * ==================================================================== */
 
-const RefundDialog: React.FC<{ sale: Sale | null; onClose: () => void }> = ({ sale, onClose }) => {
+const RefundDialog: React.FC<{ sale: Sale | null; onClose: () => void; onDone: (saleId: string) => void }> = ({ sale, onClose, onDone }) => {
   const { data, refundSale } = useStore();
   const [qty, setQty] = useState<Record<string, number>>({});
   const [error, setError] = useState<string | null>(null);
@@ -68,7 +70,7 @@ const RefundDialog: React.FC<{ sale: Sale | null; onClose: () => void }> = ({ sa
     const lines = Object.entries(qty).filter(([, n]) => n > 0).map(([variantId, quantity]) => ({ variantId, quantity }));
     const r = refundSale(sale.id, lines);
     if (!r.ok) return setError(r.error ?? 'Не вдалося оформити повернення');
-    onClose();
+    onDone(sale.id);
   };
 
   return (
@@ -158,6 +160,10 @@ const SalesPage: React.FC = () => {
   const [historyQuery, setHistoryQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [refundId, setRefundId] = useState<string | null>(null);
+  /** Receipt shown in the preview dialog. */
+  const [receipt, setReceipt] = useState<{ saleId: string; kind: ReceiptKind } | null>(null);
+  /** The sale just recorded: «Товарний чек» next to the confirmation. */
+  const [lastSaleId, setLastSaleId] = useState<string | null>(null);
   /** Category/subcategory narrowing of the product search. */
   const [productFilter, setProductFilter] = useState<CategoryFilter>('all');
   const filterFn = useCallback((p: Product) => matchesCategoryFilter(p, productFilter), [productFilter]);
@@ -224,6 +230,7 @@ const SalesPage: React.FC = () => {
     );
     if (!r.ok) return setNote({ kind: 'error', text: r.error });
     setNote({ kind: 'ok', text: `Продаж ${r.sale.orderNumber} на ${formatCurrency(r.sale.totalAmount)} збережено. Залишки на складі оновлено.` });
+    setLastSaleId(r.sale.id);
     setCart(emptyCart(cart.payment));
     setTimeMode('now');
     searchRef.current?.focus();
@@ -248,6 +255,7 @@ const SalesPage: React.FC = () => {
     return { breakdown: paymentBreakdown(sales, start, Infinity, s => s.totalAmount - saleNetTotal(s)), certSales: { count: c.soldCount, amount: c.soldAmount } };
   }, [sales, period, clock, data.certificates]);
   const refundSale = sales.find(s => s.id === refundId) ?? null;
+  const receiptSale = receipt ? sales.find(s => s.id === receipt.saleId) ?? null : null;
 
   return (
     <div className="max-w-7xl mx-auto space-y-6">
@@ -282,8 +290,15 @@ const SalesPage: React.FC = () => {
               )}
             >
               {note.kind === 'ok' && <CheckCircle2 size={16} className="shrink-0 mt-0.5" />}
-              <span className="flex-1">{note.text}</span>
-              <button type="button" aria-label="Закрити" onClick={() => setNote(null)} className="opacity-60 hover:opacity-100">
+              <span className="flex-1">
+                {note.text}
+                {note.kind === 'ok' && lastSaleId && sales.some(s => s.id === lastSaleId) && (
+                  <button type="button" onClick={() => setReceipt({ saleId: lastSaleId, kind: 'sale' })} className="ml-2 inline-flex items-center gap-1 font-semibold underline underline-offset-2">
+                    <ReceiptText size={14} /> Товарний чек
+                  </button>
+                )}
+              </span>
+              <button type="button" aria-label="Закрити" onClick={() => { setNote(null); setLastSaleId(null); }} className="opacity-60 hover:opacity-100">
                 <X size={14} />
               </button>
             </p>
@@ -527,11 +542,21 @@ const SalesPage: React.FC = () => {
                           <span className={cn('inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full border whitespace-nowrap', STATUS[s.status].cls)}>{STATUS[s.status].label}</span>
                         </td>
                         <td className="py-2.5 pl-2 text-right">
+                          <div className="flex flex-col items-end gap-1">
+                          <button type="button" onClick={() => setReceipt({ saleId: s.id, kind: 'sale' })} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-accent-dark hover:underline whitespace-nowrap">
+                            <ReceiptText size={13} /> Чек
+                          </button>
+                          {s.status !== 'completed' && (
+                            <button type="button" onClick={() => setReceipt({ saleId: s.id, kind: 'refund' })} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-accent-dark hover:underline whitespace-nowrap">
+                              <ReceiptText size={13} /> Документ повернення
+                            </button>
+                          )}
                           {s.status !== 'refunded' && (
                             <button type="button" onClick={() => setRefundId(s.id)} className="inline-flex items-center gap-1 text-xs font-semibold text-brand-accent-dark hover:underline whitespace-nowrap">
                               <RotateCcw size={13} /> Повернення
                             </button>
                           )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -558,7 +583,17 @@ const SalesPage: React.FC = () => {
 
       <QrModal open={qrOpen} onClose={() => setQrOpen(false)} image={data.store?.paymentQr} amount={cart.payment === 'combined' ? qrAmount : total} storeName={data.store?.name ?? ''} />
 
-      <RefundDialog key={refundId ?? 'none'} sale={refundSale} onClose={() => setRefundId(null)} />
+      <RefundDialog
+        key={refundId ?? 'none'}
+        sale={refundSale}
+        onClose={() => setRefundId(null)}
+        onDone={id => {
+          setRefundId(null);
+          setReceipt({ saleId: id, kind: 'refund' });
+        }}
+      />
+
+      <ReceiptModal sale={receiptSale} kind={receipt?.kind ?? 'sale'} onClose={() => setReceipt(null)} />
 
       <Modal isOpen={newCustomer !== null} onClose={() => setNewCustomer(null)} title="Новий клієнт" className="max-w-lg">
         {newCustomer !== null && (

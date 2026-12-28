@@ -78,10 +78,11 @@ function salePaymentFields(s: Sale): Pick<Sale, 'paymentType' | 'payments'> {
 function normalizeStore(raw: unknown): StoreProfile | null {
   if (!raw || typeof raw !== 'object') return null;
   const s = raw as StoreProfile;
-  const { greetingTemplate, paymentQr, ...rest } = s;
+  const { greetingTemplate, paymentQr, receiptFormat, ...rest } = s;
   return {
     ...rest,
     ...(typeof greetingTemplate === 'string' && greetingTemplate.trim() ? { greetingTemplate } : {}),
+    ...(receiptFormat === '80mm' ? { receiptFormat } : {}),
     ...(typeof paymentQr === 'string' && /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,/.test(paymentQr) ? { paymentQr } : {}),
   };
 }

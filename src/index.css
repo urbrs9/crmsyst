@@ -279,3 +279,16 @@
     border-bottom-color: color-mix(in oklab, var(--color-brand-accent) 18%, transparent);
   }
 }
+
+/* ---------------- Printing (товарний чек) ---------------- */
+/* The print root lives next to #root; on paper only it is shown. */
+.print-root { display: none; }
+
+@media print {
+  body > *:not(.print-root) { display: none !important; }
+  html, body { background: #fff !important; }
+  .print-root { display: block; color: #000; }
+  .print-root .receipt-doc { background: #fff; }
+  .print-root .receipt-80 { width: 74mm; }
+  .print-root tr, .print-root li { break-inside: avoid; }
+}

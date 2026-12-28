@@ -110,7 +110,7 @@ const PaymentPicker: React.FC<Props> = ({ mode, parts, total, onMode, onParts, q
           ) : (
             <span className="text-xs text-brand-text/65">
               <QrCode size={14} className="inline mr-1 -mt-0.5 text-brand-accent-dark" />
-              QR-код магазину ще не завантажено — додайте його в Налаштуваннях → «Оплата».
+              QR-код магазину ще не завантажено — додайте його в Налаштуваннях → «Оплата й чеки».
             </span>
           )}
         </div>
