@@ -11,8 +11,7 @@ import {
   STOCK_STATUS_LABEL,
   getStockStatus,
   getTotalStock,
-  productPricing,
-} from '../../lib/inventory';
+  productPricing, NO_SUBCATEGORY, needsSubcategory, subcategoryLabel } from '../../lib/inventory';
 
 interface ProductTableProps {
   products: Product[];
@@ -85,6 +84,13 @@ const ProductTable: React.FC<ProductTableProps> = ({ products, onEdit, onDelete,
                   </td>
                   <td className="py-3 px-4">
                     <span className="inline-block px-2.5 py-0.5 rounded-full text-xs font-medium bg-status-powder/40 text-brand-text">{p.category}</span>
+                    {needsSubcategory(p) ? (
+                      <span title="Відкрийте товар і оберіть підкатегорію" className="mt-1 flex w-fit items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
+                        {NO_SUBCATEGORY}
+                      </span>
+                    ) : (
+                      subcategoryLabel(p) && <span className="block mt-1 text-xs text-brand-text/60">{subcategoryLabel(p)}</span>
+                    )}
                   </td>
                   <td className="py-3 px-4">
                     <div className="flex items-center gap-2 mb-1">

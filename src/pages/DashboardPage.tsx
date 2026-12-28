@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, ArrowRight, ArrowUpRight, Boxes, Database, Info, Percent, TrendingUp, Trophy, Wallet } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ArrowUpRight, Boxes, Database, Info, Percent, Shirt, TrendingUp, Trophy, Wallet } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { Card, Delta, Empty, Kpi, Segmented, ShareBar } from '../components/dashboard/widgets';
 import Button from '../components/ui/Button';
 import { useAnalyticsBase } from '../hooks/useAnalytics';
 import { cn, formatCurrency } from '../lib/utils';
-import { LOW_MARGIN_THRESHOLD, type InventoryPreset } from '../lib/inventory';
+import { LOW_MARGIN_THRESHOLD, NO_SUBCATEGORY, type InventoryPreset } from '../lib/inventory';
 import type { TabId } from '../lib/navigation';
 import {
-  PERIOD_LABEL, RISK_LABEL, dailySeries, deadStockRange, deltaPercent, eventsIn, periodRange, previousRange, productBreakdown, stockSignals,
+  PERIOD_LABEL, RISK_LABEL, dailySeries, subcategoryBreakdown, deadStockRange, deltaPercent, eventsIn, periodRange, previousRange, productBreakdown, stockSignals,
   stockValue, summarize, type PeriodKey,
 } from '../lib/analytics';
 
@@ -58,6 +58,8 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
   const prevRange = useMemo(() => previousRange(period, range, now), [period, range, now]);
   const periodEvents = useMemo(() => eventsIn(events, range), [events, range]);
   const summary = useMemo(() => summarize(periodEvents), [periodEvents]);
+  const clothing = useMemo(() => subcategoryBreakdown(periodEvents, 'Одяг'), [periodEvents]);
+  const clothingMax = Math.max(1, ...clothing.map(r => r.revenue));
   const prev = useMemo(() => (prevRange ? summarize(eventsIn(events, prevRange)) : null), [events, prevRange]);
   const stock = useMemo(() => stockValue(products), [products]);
   const risks = useMemo(
@@ -247,6 +249,29 @@ const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <button type="button" onClick={() => onNavigate('inventory', { stock: 'low_stock' })} className="mt-3 text-xs font-semibold text-brand-accent-dark hover:underline">
               Усі {risks.length} позицій на складі
             </button>
+          )}
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card title="Одяг за підкатегоріями" subtitle={`Виручка · ${PERIOD_LABEL[period].toLowerCase()}`} icon={<Shirt size={18} className="text-brand-accent-dark" />}>
+          {clothing.every(r => r.units === 0 && r.revenue === 0) ? (
+            <Empty>Одяг за цей період не продавався</Empty>
+          ) : (
+            <ul className="space-y-2.5">
+              {clothing.filter(r => r.units !== 0 || r.revenue !== 0).map(r => (
+                <li key={r.key}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className={cn('min-w-0 truncate font-medium', r.key === NO_SUBCATEGORY && 'text-amber-800')}>{r.label}</span>
+                    <span className="shrink-0 tabular-nums">
+                      <span className="text-[11px] text-brand-text/50 mr-2">{r.units} шт.</span>
+                      <span className="font-semibold">{formatCurrency(r.revenue)}</span>
+                    </span>
+                  </div>
+                  <ShareBar share={Math.max(0, r.revenue) / clothingMax} className="mt-1" />
+                </li>
+              ))}
+            </ul>
           )}
         </Card>
       </div>

@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, History, Minus, PackageOpen, Plus, ReceiptText, RotateCcw, Search, ShoppingBag, Trash2, X } from 'lucide-react';
-import type { PaymentType, Sale } from '../types/store';
+import type { PaymentType, Product, Sale } from '../types/store';
 import { useStore } from '../context/StoreContext';
 import { Card, Empty, Segmented } from '../components/dashboard/widgets';
 import Button from '../components/ui/Button';
@@ -13,6 +13,8 @@ import {
 import { addDays, startOfDay } from '../lib/analytics';
 import { useNow } from '../hooks/useAnalytics';
 import ProductSearch from '../components/sales/ProductSearch';
+import CategoryFilterSelect from '../components/inventory/CategoryFilterSelect';
+import { matchesCategoryFilter, type CategoryFilter } from '../lib/inventory';
 import CustomerCombobox from '../components/customers/CustomerCombobox';
 import CustomerForm from '../components/customers/CustomerForm';
 import { prefillFromQuery } from '../lib/customers';
@@ -127,6 +129,9 @@ const SalesPage: React.FC = () => {
   const [historyQuery, setHistoryQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [refundId, setRefundId] = useState<string | null>(null);
+  /** Category/subcategory narrowing of the product search. */
+  const [productFilter, setProductFilter] = useState<CategoryFilter>('all');
+  const filterFn = useCallback((p: Product) => matchesCategoryFilter(p, productFilter), [productFilter]);
   /** Text typed in the customer picker when «Додати клієнта» was pressed; null = form closed. */
   const [newCustomer, setNewCustomer] = useState<string | null>(null);
 
@@ -196,7 +201,11 @@ const SalesPage: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
         {/* ---------- New sale ---------- */}
         <Card title="Новий продаж" icon={<ShoppingBag size={18} className="text-brand-accent-dark" />} subtitle="Знайдіть товар або відскануйте штрихкод і натисніть Enter">
+          <div className="flex justify-end -mt-1 mb-2">
+            <CategoryFilterSelect value={productFilter} onChange={setProductFilter} className="py-1.5 text-xs" />
+          </div>
           <ProductSearch
+            filter={productFilter === 'all' ? undefined : filterFn}
             products={products}
             inputRef={searchRef}
             onAdd={add}

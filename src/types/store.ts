@@ -62,6 +62,8 @@ export interface Product {
   sku: string;
   name: string;
   category: Category;
+  /** Kind of item inside the category (see SUBCATEGORIES in lib/inventory.ts). Required for clothing. */
+  subcategory?: string;
   brand: string;
   costPrice: number;
   retailPrice: number;

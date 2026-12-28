@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
 import { Plus, Search, RotateCcw, FilterX, AlertTriangle, Boxes, Wallet, TrendingUp, PackageX, ScanLine } from 'lucide-react';
-import type { Product, Category } from '../types/store';
+import type { Product } from '../types/store';
+import CategoryFilterSelect from '../components/inventory/CategoryFilterSelect';
+import { plural } from '../lib/birthdays';
 import { useStore } from '../context/StoreContext';
 import ProductTable from '../components/inventory/ProductTable';
 import ProductForm from '../components/inventory/ProductForm';
@@ -10,7 +12,10 @@ import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { formatCurrency } from '../lib/utils';
 import {
-  CATEGORIES,
+  NEEDS_SUB_FILTER,
+  matchesCategoryFilter,
+  needsSubcategory,
+  type CategoryFilter,
   STOCK_STATUS_LABEL,
   getStockStatus,
   getTotalStock,
@@ -45,7 +50,7 @@ interface InventoryPageProps {
 const InventoryPage: React.FC<InventoryPageProps> = ({ preset }) => {
   const { data, addProduct, updateProduct, deleteProduct, loadDemoCatalog, storageError } = useStore();
   const [search, setSearch] = useState(preset?.search ?? '');
-  const [category, setCategory] = useState<Category | 'all'>('all');
+  const [category, setCategory] = useState<CategoryFilter>(preset?.category ?? 'all');
   const [stock, setStock] = useState<StockStatus | 'all'>(preset?.stock ?? 'all');
   const [brand, setBrand] = useState('all');
   const [margin, setMargin] = useState<MarginFilter>(preset?.margin ?? 'all');
@@ -53,6 +58,8 @@ const InventoryPage: React.FC<InventoryPageProps> = ({ preset }) => {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [labelsProductId, setLabelsProductId] = useState<string | null>(null);
+
+  const needsSub = useMemo(() => data.products.filter(needsSubcategory).length, [data.products]);
 
   const brands = useMemo(
     () => Array.from(new Set(data.products.map(p => p.brand.trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'uk')),
@@ -88,7 +95,7 @@ const InventoryPage: React.FC<InventoryPageProps> = ({ preset }) => {
         const haystack = [p.name, p.sku, p.brand, ...p.variants.flatMap(v => [v.size, v.color, v.barcode ?? ''])].join(' ').toLowerCase();
         if (!q.split(/\s+/).every(word => haystack.includes(word))) return false;
       }
-      if (category !== 'all' && p.category !== category) return false;
+      if (!matchesCategoryFilter(p, category)) return false;
       if (brand !== 'all' && p.brand.trim() !== brand) return false;
       if (stock !== 'all' && getStockStatus(p.variants) !== stock) return false;
       if (margin !== 'all') {
@@ -230,14 +237,7 @@ const InventoryPage: React.FC<InventoryPageProps> = ({ preset }) => {
             </select>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <select value={category} onChange={e => setCategory(e.target.value as Category | 'all')} className={selectCls} aria-label="Категорія">
-              <option value="all">Всі категорії</option>
-              {CATEGORIES.map(c => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            <CategoryFilterSelect value={category} onChange={setCategory} needsCount={needsSub} className={selectCls} />
             <select value={brand} onChange={e => setBrand(e.target.value)} className={selectCls} aria-label="Бренд">
               <option value="all">Всі бренди</option>
               {brands.map(b => (
@@ -262,6 +262,16 @@ const InventoryPage: React.FC<InventoryPageProps> = ({ preset }) => {
               <option value="negative">Тільки від’ємна</option>
             </select>
           </div>
+          {needsSub > 0 && category !== NEEDS_SUB_FILTER && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900">
+              <span>
+                {needsSub} {plural(needsSub, ['товар', 'товари', 'товарів'])} одягу ще без підкатегорії. Відкрийте кожен і оберіть підкатегорію — так звіти за видами одягу будуть точними.
+              </span>
+              <button type="button" onClick={() => setCategory(NEEDS_SUB_FILTER)} className="shrink-0 text-xs font-semibold underline underline-offset-2">
+                Показати їх
+              </button>
+            </div>
+          )}
           {barcodeHit && (
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-brand-accent/10 text-sm">
               <span className="inline-flex items-center gap-2 min-w-0">

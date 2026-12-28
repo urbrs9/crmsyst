@@ -1,5 +1,5 @@
-import type { Product, ProductVariant, Sale } from '../types/store';
-import { CATEGORIES, getStockStatus, getTotalStock, productPricing } from './inventory';
+import type { Category, Product, ProductVariant, Sale } from '../types/store';
+import { CATEGORIES, NO_SUBCATEGORY, SUBCATEGORIES, getStockStatus, getTotalStock, productPricing, subcategoryLabel } from './inventory';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 /** A variant is "critical" when it will run out within this many days at the current sales pace. */
@@ -50,6 +50,8 @@ export interface MoneyEvent {
   variantId: string;
   name: string;
   category: string;
+  /** Subcategory label ('' for categories without subcategories, «Без підкатегорії» when missing). */
+  subcategory: string;
   /** Signed: + for sales (after discount), − for refunds. */
   revenue: number;
   /** Discount given on sold units (sale events only). */
@@ -83,6 +85,7 @@ export function toEvents(sales: Sale[], productsById: Map<string, Product>, comm
         variantId: it.variantId,
         name: product?.name ?? it.name ?? 'Товар',
         category: product?.category ?? 'Інше',
+        subcategory: product ? subcategoryLabel(product) : '',
       };
       const revenue = unitPaid * qty;
       events.push({
@@ -300,6 +303,15 @@ export function productBreakdown(events: MoneyEvent[], productsById: Map<string,
 /** All known categories are always present (zeros included), sorted by revenue. */
 export function categoryBreakdown(events: MoneyEvent[]): BreakdownRow[] {
   return breakdown(events, e => e.category, e => ({ label: e.category }), CATEGORIES).sort((a, b) => b.revenue - a.revenue);
+}
+
+/** Sales by subcategory inside one category (e.g. clothing): every subcategory is listed, zeros included. */
+export function subcategoryBreakdown(events: MoneyEvent[], category: Category): BreakdownRow[] {
+  const seed = SUBCATEGORIES[category];
+  const inCat = events.filter(e => e.category === category);
+  const rows = breakdown(inCat, e => e.subcategory || NO_SUBCATEGORY, e => ({ label: e.subcategory || NO_SUBCATEGORY }), seed);
+  // «Без підкатегорії» only when something is actually there.
+  return rows.filter(r => seed.includes(r.key) || r.units !== 0 || r.revenue !== 0).sort((a, b) => b.revenue - a.revenue || a.label.localeCompare(b.label, 'uk'));
 }
 
 /* ======================================================================

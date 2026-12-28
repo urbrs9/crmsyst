@@ -13,6 +13,52 @@ export const SIZE_PRESETS: Record<Category, string[]> = {
   'Аксесуари': ['One size'],
 };
 
+/* ---------- Subcategories ---------- */
+
+/**
+ * Kinds of items per category. A category with a non-empty list requires a subcategory on new and edited
+ * products. To add subcategories for footwear or accessories later, just fill their lists.
+ */
+export const SUBCATEGORIES: Record<Category, string[]> = {
+  'Одяг': ['Піджаки', 'Штани', 'Спідниці', 'Шорти', 'Джинси', 'Топи', 'Сукні', 'Верхній одяг', 'Светри', 'Сорочки', 'Футболки'],
+  'Взуття': [],
+  'Аксесуари': [],
+};
+
+/** Shown for products of a category with subcategories that don't have one yet (saved before they existed). */
+export const NO_SUBCATEGORY = 'Без підкатегорії';
+
+export const hasSubcategories = (c: Category) => SUBCATEGORIES[c].length > 0;
+
+/** The product's subcategory, or null when it has none or it isn't in the list. */
+export const validSubcategory = (p: Pick<Product, 'category' | 'subcategory'>) =>
+  p.subcategory && SUBCATEGORIES[p.category]?.includes(p.subcategory) ? p.subcategory : null;
+
+/** A clothing item saved before subcategories existed: highlighted on the stock page until it gets one. */
+export const needsSubcategory = (p: Pick<Product, 'category' | 'subcategory'>) => hasSubcategories(p.category) && !validSubcategory(p);
+
+/** Label for tables and reports: the subcategory, «Без підкатегорії», or '' for categories without subcategories. */
+export const subcategoryLabel = (p: Pick<Product, 'category' | 'subcategory'>) =>
+  validSubcategory(p) ?? (hasSubcategories(p.category) ? NO_SUBCATEGORY : '');
+
+/**
+ * One select for category + subcategory:
+ * 'all' · 'cat:<Категорія>' · 'sub:<Категорія>/<Підкатегорія>' · 'needs-sub' (products missing a subcategory).
+ */
+export type CategoryFilter = string;
+export const NEEDS_SUB_FILTER = 'needs-sub';
+
+export function matchesCategoryFilter(p: Pick<Product, 'category' | 'subcategory'>, f: CategoryFilter): boolean {
+  if (!f || f === 'all') return true;
+  if (f === NEEDS_SUB_FILTER) return needsSubcategory(p);
+  if (f.startsWith('cat:')) return p.category === f.slice(4);
+  if (f.startsWith('sub:')) {
+    const [cat, sub] = f.slice(4).split('/');
+    return p.category === cat && validSubcategory(p) === sub;
+  }
+  return true;
+}
+
 /* ---------- Stock ---------- */
 
 export type StockStatus = 'in_stock' | 'low_stock' | 'out_of_stock';
@@ -111,6 +157,7 @@ export const MARGIN_BADGE_CLASS: Record<MarginLevel, string> = {
 /** Filters other pages can pre-apply when navigating to the inventory (e.g. from the dashboard). */
 export interface InventoryPreset {
   search?: string;
+  category?: CategoryFilter;
   stock?: StockStatus;
   margin?: 'problem' | MarginLevel;
 }
@@ -146,6 +193,8 @@ export function normalizeProduct(raw: unknown): Product | null {
     sku: String(p.sku ?? ''),
     name: String(p.name ?? ''),
     category,
+    // Unknown values are dropped; clothing without one shows as «Без підкатегорії».
+    ...(validSubcategory({ category, subcategory: p.subcategory }) ? { subcategory: p.subcategory } : {}),
     brand: String(p.brand ?? ''),
     costPrice: Math.max(0, num(p.costPrice)),
     retailPrice: Math.max(0, num(p.retailPrice)),

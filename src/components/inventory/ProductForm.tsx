@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import type { Product, ProductVariant, Category } from '../../types/store';
 import { generateId } from '../../lib/utils';
-import { CATEGORIES, clampDiscount, createVariant, parsePrice, variantKey } from '../../lib/inventory';
+import { CATEGORIES, SUBCATEGORIES, clampDiscount, createVariant, hasSubcategories, parsePrice, validSubcategory, variantKey } from '../../lib/inventory';
 import { useStore } from '../../context/StoreContext';
 import { normalizeBarcode, variantBarcodeErrors } from '../../lib/barcode';
 import Button from '../ui/Button';
@@ -20,7 +20,7 @@ interface ProductFormProps {
   onCancel: () => void;
 }
 
-type Errors = Partial<Record<'name' | 'sku' | 'variants' | keyof PriceDraft, string>>;
+type Errors = Partial<Record<'name' | 'sku' | 'variants' | 'subcategory' | keyof PriceDraft, string>>;
 
 const toDraft = (n: number | undefined) => (n ? String(n) : '');
 
@@ -30,6 +30,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ initialData, existingSkus, ot
   const [sku, setSku] = useState(initialData?.sku ?? '');
   const [brand, setBrand] = useState(initialData?.brand ?? '');
   const [category, setCategory] = useState<Category>(initialData?.category ?? 'Одяг');
+  const [subcategory, setSubcategory] = useState(initialData ? validSubcategory(initialData) ?? '' : '');
   const [photos, setPhotos] = useState<string[]>(initialData?.photos ?? []);
   const [variants, setVariants] = useState<ProductVariant[]>(
     initialData?.variants.map(v => ({ ...v })) ?? [createVariant()]
@@ -51,6 +52,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ initialData, existingSkus, ot
     const cost = parsePrice(prices.costPrice);
     const retail = parsePrice(prices.retailPrice);
     const discount = parsePrice(prices.discountPercent);
+    if (hasSubcategories(category) && !SUBCATEGORIES[category].includes(subcategory)) e.subcategory = 'Оберіть підкатегорію';
     if (cost < 0) e.costPrice = 'Ціна не може бути від’ємною';
     if (retail <= 0) e.retailPrice = 'Вкажіть роздрібну ціну';
     if (discount < 0 || discount > 100) e.discountPercent = 'Від 0 до 100%';
@@ -78,6 +80,7 @@ const ProductForm: React.FC<ProductFormProps> = ({ initialData, existingSkus, ot
       sku: sku.trim(),
       brand: brand.trim(),
       category,
+      ...(hasSubcategories(category) && subcategory ? { subcategory } : {}),
       photos,
       costPrice: Math.max(0, parsePrice(prices.costPrice)),
       retailPrice: Math.max(0, parsePrice(prices.retailPrice)),
@@ -104,7 +107,11 @@ const ProductForm: React.FC<ProductFormProps> = ({ initialData, existingSkus, ot
           <select
             className="w-full px-4 py-2.5 bg-white border border-brand-accent/20 rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-accent/30"
             value={category}
-            onChange={e => setCategory(e.target.value as Category)}
+            onChange={e => {
+              const next = e.target.value as Category;
+              setCategory(next);
+              if (!SUBCATEGORIES[next].includes(subcategory)) setSubcategory('');
+            }}
           >
             {CATEGORIES.map(c => (
               <option key={c} value={c}>
@@ -113,6 +120,26 @@ const ProductForm: React.FC<ProductFormProps> = ({ initialData, existingSkus, ot
             ))}
           </select>
         </div>
+        {hasSubcategories(category) && (
+          <div className="space-y-1.5">
+            <label htmlFor="pf-subcategory" className="text-sm font-medium text-brand-text/80 ml-1">Підкатегорія *</label>
+            <select
+              id="pf-subcategory"
+              className={`w-full px-4 py-2.5 bg-white border rounded-xl focus:outline-none focus:ring-2 focus:ring-brand-accent/30 ${errors.subcategory ? 'border-red-400' : 'border-brand-accent/20'}`}
+              value={subcategory}
+              aria-invalid={errors.subcategory ? true : undefined}
+              aria-describedby={errors.subcategory ? 'pf-subcategory-error' : undefined}
+              onChange={e => {
+                setSubcategory(e.target.value);
+                setErrors(er => ({ ...er, subcategory: undefined }));
+              }}
+            >
+              <option value="">Оберіть…</option>
+              {SUBCATEGORIES[category].map(s => <option key={s} value={s}>{s}</option>)}
+            </select>
+            {errors.subcategory && <p id="pf-subcategory-error" className="text-xs font-medium text-red-600 ml-1">{errors.subcategory}</p>}
+          </div>
+        )}
         <Input label="Бренд" value={brand} onChange={e => setBrand(e.target.value)} />
       </div>
 
