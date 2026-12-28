@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { savedCustomColors } from './appearance';
 
 /** Colour themes: the original warm beige (light) and a warm espresso dark theme built from the same brand colours. */
 export type ThemeId = 'beige' | 'dark';
@@ -37,7 +38,7 @@ function apply(theme: ThemeId) {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.style.colorScheme = theme === 'dark' ? 'dark' : 'light';
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', META_COLOR[theme]);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', savedCustomColors()[theme]?.bg ?? META_COLOR[theme]);
 }
 
 apply(current);

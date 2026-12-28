@@ -1,7 +1,37 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { ForecastDay, SeriesPoint } from '../../lib/analytics';
 import { formatCurrency } from '../../lib/utils';
-import { useTheme } from '../../lib/theme';
+import { useTheme, type ThemeId } from '../../lib/theme';
+import { useColorsVersion } from '../../lib/appearance';
+
+/** "#rrggbb" + alpha → rgba(); other colour strings are returned as they are. */
+const alpha = (c: string, a: number) => {
+  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c.trim());
+  return m ? `rgba(${parseInt(m[1], 16)},${parseInt(m[2], 16)},${parseInt(m[3], 16)},${a})` : c;
+};
+
+/**
+ * Chart colours from the current CSS variables (theme + Settings → «Вигляд»). SVG attributes can't take
+ * var(), so the resolved values are read once per theme/colour change.
+ */
+function readPalette(theme: ThemeId) {
+  const fb = FALLBACK[theme];
+  if (typeof window === 'undefined') return fb;
+  const css = getComputedStyle(document.documentElement);
+  const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+  const accent = v('--color-brand-accent', fb.forecast);
+  const accentDark = v('--color-brand-accent-dark', fb.revenue);
+  const text = v('--color-brand-text', fb.profit);
+  return {
+    revenue: theme === 'dark' ? accent : accentDark,
+    forecast: theme === 'dark' ? alpha(accent, 0.55) : accent,
+    forecastFill: alpha(accent, theme === 'dark' ? 0.18 : 0.45),
+    profit: text,
+    grid: alpha(text, 0.08),
+    axis: alpha(text, 0.55),
+    surface: v('--color-brand-card', fb.surface),
+  };
+}
 
 interface SalesChartProps {
   history: SeriesPoint[];
@@ -21,8 +51,8 @@ interface Bucket {
 
 const HEIGHT = 260;
 const M = { top: 16, right: 12, bottom: 28, left: 64 };
-/** Chart palette per colour theme (SVG attributes can't read CSS variables reliably). */
-const PALETTES = {
+/** Fallback palette per theme, used only if the CSS variables can't be read. */
+const FALLBACK = {
   beige: {
     revenue: '#A4907C', // brand-accent-dark
     forecast: '#C8B6A6', // brand-accent
@@ -109,7 +139,10 @@ const barPath = (x: number, y: number, w: number, h: number, r: number) => {
 };
 
 const SalesChart: React.FC<SalesChartProps> = ({ history, forecast, hourly = false }) => {
-  const COLORS = PALETTES[useTheme()];
+  const theme = useTheme();
+  const colorsVersion = useColorsVersion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- colorsVersion: re-read the CSS colours when the user changes them
+  const COLORS = useMemo(() => readPalette(theme), [theme, colorsVersion]);
   const [wrapRef, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
   const { buckets, weekly } = useMemo(

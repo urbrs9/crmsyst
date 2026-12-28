@@ -10,6 +10,7 @@ import SecuritySection from '../components/settings/SecuritySection';
 import BackupSection from '../components/settings/BackupSection';
 import AppUpdateSection from '../components/settings/AppUpdateSection';
 import PaymentSection from '../components/settings/PaymentSection';
+import AppearanceSection from '../components/settings/AppearanceSection';
 import { DEFAULT_GREETING } from '../lib/birthdays';
 import { CURRENCIES, InsecureContextError, MAX_LOGIN_ATTEMPTS, normalizeLogin, validateLogin, validatePassword, verifyPassword } from '../lib/auth';
 
@@ -254,6 +255,7 @@ const SettingsPage: React.FC = () => (
     </div>
     <StoreSection />
     <PaymentSection />
+    <AppearanceSection />
     <AccountSection />
     <SecuritySection />
     <BackupSection />
