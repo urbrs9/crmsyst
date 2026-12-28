@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, History, Minus, PackageOpen, Plus, ReceiptText, RotateCcw, ScanLine, Search, ShoppingBag, Trash2, X } from 'lucide-react';
+import { CheckCircle2, History, Minus, PackageOpen, Plus, ReceiptText, RotateCcw, Search, ShoppingBag, Trash2, X } from 'lucide-react';
 import type { PaymentType, Sale } from '../types/store';
 import { useStore } from '../context/StoreContext';
 import { Card, Empty, Segmented } from '../components/dashboard/widgets';
@@ -7,11 +7,12 @@ import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { cn, formatCurrency } from '../lib/utils';
 import {
-  addToCart, cartRows, emptyCart, fromLocalInput, loadCart, saleNetTotal, saleSummary, saveCart, scanBarcode, searchVariants, toLocalInput,
+  addToCart, cartRows, emptyCart, fromLocalInput, loadCart, saleNetTotal, saleSummary, saveCart, toLocalInput,
   type CartDraft,
 } from '../lib/cart';
 import { addDays, startOfDay } from '../lib/analytics';
 import { useNow } from '../hooks/useAnalytics';
+import ProductSearch from '../components/sales/ProductSearch';
 import CustomerCombobox from '../components/customers/CustomerCombobox';
 import CustomerForm from '../components/customers/CustomerForm';
 import { prefillFromQuery } from '../lib/customers';
@@ -116,7 +117,6 @@ const SalesPage: React.FC = () => {
   // Draft sale (kept for the browser session)
   const [cart, setCart] = useState<CartDraft>(loadCart);
   useEffect(() => saveCart(cart), [cart]);
-  const [query, setQuery] = useState('');
   const [note, setNote] = useState<{ kind: 'ok' | 'error' | 'info'; text: string } | null>(null);
   const [timeMode, setTimeMode] = useState<'now' | 'custom'>('now');
   const [customTime, setCustomTime] = useState(() => toLocalInput(Date.now()));
@@ -134,7 +134,6 @@ const SalesPage: React.FC = () => {
   const rows = useMemo(() => cartRows(cart.lines, products, customer), [cart.lines, products, customer]);
   const total = rows.reduce((a, r) => a + r.total, 0);
   const units = rows.reduce((a, r) => a + r.line.quantity, 0);
-  const matches = useMemo(() => searchVariants(products, query), [products, query]);
 
   const setLines = (lines: CartDraft['lines']) => setCart(c => ({ ...c, lines }));
 
@@ -146,18 +145,6 @@ const SalesPage: React.FC = () => {
     const r = addToCart(cart.lines, product, variant);
     setLines(r.lines);
     setNote(r.capped ? { kind: 'info', text: `На складі лише ${variant.quantity} шт. «${product.name}» (${variant.size || '—'}).` } : null);
-    setQuery('');
-    searchRef.current?.focus();
-  };
-
-  // A scanner types the code and presses Enter → the exact variant goes into the cart.
-  const onSearchKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const hit = scanBarcode(products, query);
-    if (hit) return add(hit.product.id, hit.variant.id);
-    if (matches.length === 1) return add(matches[0].product.id, matches[0].variant.id);
-    if (query.trim()) setNote({ kind: 'info', text: matches.length ? 'Оберіть товар зі списку.' : `Нічого не знайдено за «${query.trim()}».` });
   };
 
   const setQty = (variantId: string, quantity: number, stock: number) => {
@@ -209,58 +196,13 @@ const SalesPage: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
         {/* ---------- New sale ---------- */}
         <Card title="Новий продаж" icon={<ShoppingBag size={18} className="text-brand-accent-dark" />} subtitle="Знайдіть товар або відскануйте штрихкод і натисніть Enter">
-          <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-brand-text/40 size-5" />
-            <input
-              ref={searchRef}
-              type="search"
-              value={query}
-              onChange={e => {
-                setQuery(e.target.value);
-                setNote(null);
-              }}
-              onKeyDown={onSearchKey}
-              placeholder="Назва, артикул, розмір, колір або штрихкод…"
-              aria-label="Пошук товару"
-              autoComplete="off"
-              className="w-full pl-11 pr-11 py-3 bg-white border border-brand-accent/30 rounded-xl"
-            />
-            <ScanLine className="absolute right-3.5 top-1/2 -translate-y-1/2 text-brand-text/35 size-5" aria-hidden />
-          </div>
-
-          {query.trim() && (
-            <ul className="mt-2 rounded-xl border border-brand-accent/20 divide-y divide-brand-accent/10 overflow-hidden">
-              {matches.length === 0 ? (
-                <li className="px-4 py-3 text-sm text-brand-text/55">Нічого не знайдено. Перевірте назву або додайте товар на Складі.</li>
-              ) : (
-                matches.map(({ product, variant }) => {
-                  const out = variant.quantity <= 0;
-                  return (
-                    <li key={variant.id}>
-                      <button
-                        type="button"
-                        disabled={out}
-                        onClick={() => add(product.id, variant.id)}
-                        className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-brand-accent/10 disabled:opacity-45 disabled:hover:bg-transparent"
-                      >
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-semibold truncate">{product.name}</span>
-                          <span className="block text-xs text-brand-text/55 truncate">
-                            {[variant.size, variant.color].filter(Boolean).join(' · ') || '—'} · {product.sku}
-                          </span>
-                        </span>
-                        <span className={cn('text-xs tabular-nums shrink-0', out ? 'text-red-600' : 'text-brand-text/55')}>{out ? 'немає' : `${variant.quantity} шт.`}</span>
-                        <span className="text-sm font-semibold tabular-nums shrink-0 w-24 text-right">
-                          {formatCurrency(product.retailPrice * (1 - product.discountPercent / 100))}
-                        </span>
-                        {!out && <Plus size={16} className="text-brand-accent-dark shrink-0" />}
-                      </button>
-                    </li>
-                  );
-                })
-              )}
-            </ul>
-          )}
+          <ProductSearch
+            products={products}
+            inputRef={searchRef}
+            onAdd={add}
+            onMessage={(kind, text) => setNote({ kind, text })}
+            onTyping={() => setNote(null)}
+          />
 
           {note && (
             <p
