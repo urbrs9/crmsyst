@@ -91,7 +91,12 @@ const ProductSearch: React.FC<Props> = ({ products, inputRef, onAdd, onMessage, 
           autoComplete="off"
           className="w-full pl-11 pr-11 py-3 bg-white border border-brand-accent/30 rounded-xl"
         />
-        <ScanLine className="absolute right-3.5 top-1/2 -translate-y-1/2 text-brand-text/35 size-5" aria-hidden />
+        <span
+          className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-text/35"
+          title="Сканер працює завжди: просто відскануйте товар, натискати нічого не треба"
+        >
+          <ScanLine className="size-5" aria-hidden />
+        </span>
       </div>
 
       {open && (

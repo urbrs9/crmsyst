@@ -7,12 +7,13 @@ import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import { cn, formatCurrency } from '../lib/utils';
 import {
-  addToCart, cartRows, draftPayments, emptyCart, newPart, parseAmount, remainingCents, type DraftPart, fromLocalInput, loadCart, saleNetTotal, saleSummary, saveCart, toLocalInput,
+  addToCart, cartRows, draftPayments, scanBarcode, emptyCart, newPart, parseAmount, remainingCents, type DraftPart, fromLocalInput, loadCart, saleNetTotal, saleSummary, saveCart, toLocalInput,
   type CartDraft,
 } from '../lib/cart';
 import { addDays, startOfDay } from '../lib/analytics';
 import { useNow } from '../hooks/useAnalytics';
 import ProductSearch from '../components/sales/ProductSearch';
+import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
 import PaymentPicker from '../components/sales/PaymentPicker';
 import CertificatePartRow from '../components/certificates/CertificatePartRow';
 import SellCertificateDialog from '../components/certificates/SellCertificateDialog';
@@ -200,6 +201,16 @@ const SalesPage: React.FC = () => {
     setNote(r.capped ? { kind: 'info', text: `На складі лише ${variant.quantity} шт. «${product.name}» (${variant.size || '—'}).` } : null);
   };
 
+  // A scanner works anywhere on this page — no need to click the search field first.
+  useBarcodeScanner(
+    code => {
+      const hit = scanBarcode(products, code);
+      if (!hit) return setNote({ kind: 'info', text: `Товар зі штрихкодом ${code} не знайдено на складі.` });
+      add(hit.product.id, hit.variant.id);
+    },
+    { ignore: el => el === searchRef.current }
+  );
+
   const setQty = (variantId: string, quantity: number, stock: number) => {
     const q = Math.max(0, Math.min(stock, Math.floor(quantity)));
     setLines(q === 0 ? cart.lines.filter(l => l.variantId !== variantId) : cart.lines.map(l => (l.variantId === variantId ? { ...l, quantity: q } : l)));
@@ -269,7 +280,7 @@ const SalesPage: React.FC = () => {
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
         {/* ---------- New sale ---------- */}
-        <Card title="Новий продаж" icon={<ShoppingBag size={18} className="text-brand-accent-dark" />} subtitle="Знайдіть товар або відскануйте штрихкод і натисніть Enter">
+        <Card title="Новий продаж" icon={<ShoppingBag size={18} className="text-brand-accent-dark" />} subtitle="Скануйте штрихкод у будь-який момент або знайдіть товар за назвою">
           <div className="flex justify-end -mt-1 mb-2">
             <CategoryFilterSelect value={productFilter} onChange={setProductFilter} className="py-1.5 text-xs" />
           </div>
